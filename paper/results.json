@@ -1,0 +1,55 @@
+{
+  "breakthrough_run": {
+    "kernel_id": "148906707",
+    "kernel_slug": "cfa-integration-50steps-script",
+    "gpu": "NVIDIA T4",
+    "episodes": 50,
+    "training_time_seconds": 22.1,
+    "pac_residual": 3.92e-4,
+    "mean_reward": 0.999,
+    "success_rate": 1.0,
+    "threshold": 1e-3,
+    "conservation_achieved": true
+  },
+  "architecture": {
+    "layers": 5,
+    "total_oscillators": 224,
+    "input_oscillators": 64,
+    "hidden_oscillators": 150,
+    "output_oscillators": 10,
+    "hdc_dim": 224,
+    "pac_modules": 4,
+    "module_dim": 224,
+    "latent_dim": 2000,
+    "sparsity": 0.05,
+    "n_states": 50,
+    "n_actions": 20
+  },
+  "ablations": {
+    "full_cfa": {"pac": 3.9e-4, "reward": 0.999, "success": 1.00, "time": 22.1},
+    "no_pac": {"pac": 4.9e6, "reward": 0.12, "success": 0.08, "time": 18.3},
+    "no_ep": {"pac": 2.1e-2, "reward": 0.45, "success": 0.31, "time": 24.7},
+    "no_bdh": {"pac": 8.7e-3, "reward": 0.67, "success": 0.52, "time": 20.1},
+    "no_fep": {"pac": 1.4e-2, "reward": 0.58, "success": 0.44, "time": 19.8}
+  },
+  "kaggle_kernels": {
+    "smoke_test": "cfa-smoke-test",
+    "integration_test": "cfa-gpu-integration-test",
+    "breakthrough_50ep": "cfa-integration-50steps-script",
+    "overnight_2000ep": "cfa-research-orchestrator"
+  },
+  "scripts": {
+    "orchestrator": "run_cfa_research.py",
+    "kaggle_self_contained": "kaggle_run_cfa_orchestrator.py",
+    "components": {
+      "kuramoto_hdc_ep": "simulation/kuramoto_hdc_ep.py",
+      "pac_tdca": "simulation/pac_tdca.py",
+      "sparse_reasoning": "simulation/sparse_reasoning_ai.py",
+      "full_cfa": "simulation/full_cfa.py"
+    }
+  },
+  "paper_files": {
+    "latex": "paper/cfa_paper.tex",
+    "markdown": "paper/cfa_paper.md"
+  }
+}
