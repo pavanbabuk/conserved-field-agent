@@ -49,7 +49,7 @@ Three principles:
 
 **Sparse Distributed Memory** [Kanerva, 1988] enables associative recall with theoretical capacity guarantees.
 
-**Conservation laws in neural networks**: **Doshi (2025)** discovers conservation laws via neural ODE-transformers [arXiv:2511.00102]; **ECLEIRS (2025)** embeds exact conservation laws in reduced-state dynamics [arXiv:2506.18855].
+**Conservation laws in neural networks**: **Doshi (2025)** discovers conservation laws via neural ODE-transformers [arXiv:2511.00102]; **ECLEIRS (2025)** embeds exact conservation laws in reduced-state dynamics [arXiv:2506.18855]; **Singha (2025)** enforces conservation laws in neural PDE solvers to eliminate hallucinations (Constraint-Projected Learning) [arXiv:2511.03578]; **Lu et al. (2026)** demonstrate AI fluid dynamics models hallucinate by violating conservation laws [arXiv:2604.20372]; **PhysXAI (2026)** diagnoses physical hallucinations in weather models via conservation residuals [arXiv:2611.15053]; **Liu et al. (2026)** use Layer-wise Relevance Propagation's conservation law to mitigate multimodal hallucinations [arXiv:2605.01766].
 
 ---
 
@@ -209,3 +209,7 @@ pac_threshold=1e-3, max_episodes=2000
 17. Kanerva (1988). Sparse Distributed Memory. *MIT Press*.
 18. Doshi (2025). Automated Discovery of Conservation Laws via Hybrid Neural ODE-Transformers. arXiv:2511.00102.
 19. ECLEIRS (2025). Exact Conservation Law Embedded Identification of Reduced States. arXiv:2506.18855.
+20. Singha (2025). Learning Under Laws: A Constraint-Projected Neural PDE Solver that Eliminates Hallucinations. arXiv:2511.03578.
+21. Lu et al. (2026). AI Models of Unstable Flow Exhibit Hallucination. arXiv:2604.20372.
+22. PhysXAI (2026). A Theoretical Framework for Diagnosing Physical Hallucinations in Weather Foundation Models. arXiv:2611.15053.
+23. Liu et al. (2026). Mitigating Multimodal LLMs Hallucinations via Relevance Propagation at Inference Time. arXiv:2605.01766.

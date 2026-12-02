@@ -38,7 +38,7 @@ The key insight: \textit{conservation violation = hallucination}. When the PAC r
 
 \section{Related Work}
 
-\textbf{Equilibrium Propagation (EP)} \cite{scellier2017equilibrium} computes exact gradients in energy-based models by perturbing equilibria. Recent work extends EP to Kuramoto oscillator networks: \citet{wang2024training} train coupled phase oscillators as a neuromorphic platform using EP; \citet{rageau2025training} achieve 97.77\% MNIST accuracy with fully synchronized Kuramoto networks under EP; \citet{ahmadi2026phase} prove phase displacement equals the gradient for frequency learning in sparse Kuramoto architectures. \textbf{Kuramoto networks} \cite{acebron2005kuramoto} model coupled oscillators with synchronization transitions. \textbf{Hyperdimensional Computing (HDC)} \cite{kanerva2009hyperdimensional} uses high-dimensional random projections for symbolic reasoning. Recent advances include \citet{kang2025memhd} for memory-efficient multi-centroid HDC, \citet{park2025ephdc} for encrypted-parameter HDC, and \citet{chuma2026beyond} for algebro-deterministic sparse distributed memory (VaCoAl) at million-dimensional scale. \textbf{Active Inference / Free Energy Principle (FEP)} \cite{friston2010free} derives perception and action from variational free energy minimization. Recent work includes \citet{pazem2024feps} (Free Energy Projective Simulation for interpretable active inference), \citet{bazargani2025brain} (design principles for neuromimetic inference under FEP), and \citet{taniguchi2025beyond} (collective predictive coding for memory and language emergence). \textbf{Predictive Coding (PC)} scales to 100+ layers via μPC \cite{innocenti2025mupc} and JAX implementations \cite{innocenti2025jpc}; \citet{pinchetti2026training} train PC networks on ImageNet using EP. \textbf{Sparse Distributed Memory} \cite{kanerva1988sparse} enables associative recall with theoretical capacity guarantees. \textbf{Conservation laws in neural networks}: \citet{doshi2025automated} discover conservation laws via neural ODE-transformers; \citet{ecleirs2025} embed exact conservation laws in reduced-state dynamics.
+\textbf{Equilibrium Propagation (EP)} \cite{scellier2017equilibrium} computes exact gradients in energy-based models by perturbing equilibria. Recent work extends EP to Kuramoto oscillator networks: \citet{wang2024training} train coupled phase oscillators as a neuromorphic platform using EP; \citet{rageau2025training} achieve 97.77\% MNIST accuracy with fully synchronized Kuramoto networks under EP; \citet{ahmadi2026phase} prove phase displacement equals the gradient for frequency learning in sparse Kuramoto architectures. \textbf{Kuramoto networks} \cite{acebron2005kuramoto} model coupled oscillators with synchronization transitions. \textbf{Hyperdimensional Computing (HDC)} \cite{kanerva2009hyperdimensional} uses high-dimensional random projections for symbolic reasoning. Recent advances include \citet{kang2025memhd} for memory-efficient multi-centroid HDC, \citet{park2025ephdc} for encrypted-parameter HDC, and \citet{chuma2026beyond} for algebro-deterministic sparse distributed memory (VaCoAl) at million-dimensional scale. \textbf{Active Inference / Free Energy Principle (FEP)} \cite{friston2010free} derives perception and action from variational free energy minimization. Recent work includes \citet{pazem2024feps} (Free Energy Projective Simulation for interpretable active inference), \citet{bazargani2025brain} (design principles for neuromimetic inference under FEP), and \citet{taniguchi2025beyond} (collective predictive coding for memory and language emergence). \textbf{Predictive Coding (PC)} scales to 100+ layers via μPC \cite{innocenti2025mupc} and JAX implementations \cite{innocenti2025jpc}; \citet{pinchetti2026training} train PC networks on ImageNet using EP. \textbf{Sparse Distributed Memory} \cite{kanerva1988sparse} enables associative recall with theoretical capacity guarantees. \textbf{Conservation laws in neural networks}: \citet{doshi2025automated} discover conservation laws via neural ODE-transformers; \citet{ecleirs2025} embed exact conservation laws in reduced-state dynamics; \citet{singha2025learning} enforce conservation laws in neural PDE solvers to eliminate hallucinations (Constraint-Projected Learning); \citet{lu2026ai} demonstrate AI fluid dynamics models hallucinate by violating conservation laws; \citet{kochkov2026physxai} diagnose physical hallucinations in weather models via conservation residuals; \citet{liu2026mitigating} use Layer-wise Relevance Propagation's conservation law to mitigate multimodal hallucinations.
 
 CFA unifies all five: EP provides gradients, Kuramoto provides dynamics, HDC provides representation, FEP provides planning, and sparse BDH provides memory — with PAC conservation as the binding constraint.
 
@@ -241,6 +241,23 @@ arXiv:2511.00102, 2025.
 \bibitem{ecleirs2025}
 ECLEIRS: Exact conservation law embedded identification of reduced states for parameterized partial differential equations from sparse and noisy data.
 arXiv:2506.18855, 2025.
+
+\bibitem{singha2025learning}
+Mainak Singha.
+Learning Under Laws: A Constraint-Projected Neural PDE Solver that Eliminates Hallucinations.
+arXiv:2511.03578, 2025.
+
+\bibitem{lu2026ai}
+AI models of unstable flow exhibit hallucination.
+arXiv:2604.20372, 2026.
+
+\bibitem{kochkov2026physxai}
+PhysXAI: A Theoretical Framework for Diagnosing Physical Hallucinations in Weather Foundation Models.
+arXiv:2611.15053, 2026.
+
+\bibitem{liu2026mitigating}
+Mitigating Multimodal LLMs Hallucinations via Relevance Propagation at Inference Time.
+arXiv:2605.01766, 2026.
 
 \end{thebibliography}
 
