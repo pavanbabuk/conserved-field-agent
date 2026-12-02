@@ -38,7 +38,7 @@ The key insight: \textit{conservation violation = hallucination}. When the PAC r
 
 \section{Related Work}
 
-\textbf{Equilibrium Propagation (EP)} \cite{scellier2017equilibrium} computes exact gradients in energy-based models by perturbing equilibria. \textbf{Kuramoto networks} \cite{acebron2005kuramoto} model coupled oscillators with synchronization transitions. \textbf{Hyperdimensional Computing (HDC)} \cite{kanerva2009hyperdimensional} uses high-dimensional random projections for symbolic reasoning. \textbf{Active Inference / Free Energy Principle (FEP)} \cite{friston2010free} derives perception and action from variational free energy minimization. \textbf{Sparse Distributed Memory} \cite{kanerva1988sparse} enables associative recall with theoretical capacity guarantees.
+\textbf{Equilibrium Propagation (EP)} \cite{scellier2017equilibrium} computes exact gradients in energy-based models by perturbing equilibria. Recent work extends EP to Kuramoto oscillator networks: \citet{wang2024training} train coupled phase oscillators as a neuromorphic platform using EP; \citet{rageau2025training} achieve 97.77\% MNIST accuracy with fully synchronized Kuramoto networks under EP; \citet{ahmadi2026phase} prove phase displacement equals the gradient for frequency learning in sparse Kuramoto architectures. \textbf{Kuramoto networks} \cite{acebron2005kuramoto} model coupled oscillators with synchronization transitions. \textbf{Hyperdimensional Computing (HDC)} \cite{kanerva2009hyperdimensional} uses high-dimensional random projections for symbolic reasoning. Recent advances include \citet{kang2025memhd} for memory-efficient multi-centroid HDC, \citet{park2025ephdc} for encrypted-parameter HDC, and \citet{chuma2026beyond} for algebro-deterministic sparse distributed memory (VaCoAl) at million-dimensional scale. \textbf{Active Inference / Free Energy Principle (FEP)} \cite{friston2010free} derives perception and action from variational free energy minimization. Recent work includes \citet{pazem2024feps} (Free Energy Projective Simulation for interpretable active inference), \citet{bazargani2025brain} (design principles for neuromimetic inference under FEP), and \citet{taniguchi2025beyond} (collective predictive coding for memory and language emergence). \textbf{Predictive Coding (PC)} scales to 100+ layers via μPC \cite{innocenti2025mupc} and JAX implementations \cite{innocenti2025jpc}; \citet{pinchetti2026training} train PC networks on ImageNet using EP. \textbf{Sparse Distributed Memory} \cite{kanerva1988sparse} enables associative recall with theoretical capacity guarantees. \textbf{Conservation laws in neural networks}: \citet{doshi2025automated} discover conservation laws via neural ODE-transformers; \citet{ecleirs2025} embed exact conservation laws in reduced-state dynamics.
 
 CFA unifies all five: EP provides gradients, Kuramoto provides dynamics, HDC provides representation, FEP provides planning, and sparse BDH provides memory — with PAC conservation as the binding constraint.
 
@@ -153,8 +153,23 @@ Benjamin Scellier and Yoshua Bengio.
 Equilibrium propagation: Bridging the gap between energy-based models and backpropagation.
 \textit{Frontiers in Computational Neuroscience}, 11:24, 2017.
 
+\bibitem{wang2024training}
+Qingshan Wang, Clara C. Wanjura, and Florian Marquardt.
+Training coupled phase oscillators as a neuromorphic platform using equilibrium propagation.
+\textit{Neuromorphic Computing and Engineering}, 4:034014, 2024. (arXiv:2402.08579)
+
+\bibitem{rageau2025training}
+Thomas Rageau and Julie Grollier.
+Training and synchronizing oscillator networks with equilibrium propagation.
+\textit{Neuromorphic Computing and Engineering}, 5:034008, 2025. (arXiv:2504.11884)
+
+\bibitem{ahmadi2026phase}
+M. R. Ahmadi.
+The phase is the gradient: equilibrium propagation for frequency learning in Kuramoto networks.
+arXiv:2604.10272, 2026.
+
 \bibitem{acebron2005kuramoto}
-Juan A Acebr{\'o}n et al.
+Juan A Acebr{\'{o}}n et al.
 The Kuramoto model: A simple paradigm for synchronization phenomena.
 \textit{Reviews of Modern Physics}, 77(1):137, 2005.
 
@@ -163,15 +178,69 @@ Pentti Kanerva.
 Hyperdimensional computing: An introduction to computing in distributed representation with high-dimensional random vectors.
 \textit{Cognitive Computation}, 1(2):139--159, 2009.
 
+\bibitem{kang2025memhd}
+Do Yeong Kang, Yeong Hwan Oh, Chanwook Hwang, Jinhee Kim, Kang Eun Jeon, Jong Hwan Ko.
+MEMHD: Memory-Efficient Multi-Centroid Hyperdimensional Computing for Fully-Utilized In-Memory Computing Architectures.
+arXiv:2502.07834, 2025.
+
+\bibitem{park2025ephdc}
+Jaewoo Park, Chenghao Quan, Jongeun Lee.
+EP-HDC: Hyperdimensional Computing with Encrypted Parameters for High-Throughput Privacy-Preserving Inference.
+arXiv:2511.00737, 2025.
+
+\bibitem{chuma2026beyond}
+H. Chuma, K. Otsuka, and Y. Sato.
+Beyond LLMs, Sparse Distributed Memory, and Neuromorphics: A Hyper-Dimensional SRAM-CAM ``VaCoAl'' for Ultra-High Speed, Ultra-Low Power, and Low Cost.
+arXiv:2604.11665, 2026.
+
 \bibitem{friston2010free}
 Karl Friston.
 The free-energy principle: a unified brain theory?
 \textit{Nature Reviews Neuroscience}, 11(2):127--138, 2010.
 
+\bibitem{pazem2024feps}
+Joséphine Pazem, Marius Krumm, Alexander Q. Vining, Lukas J. Fiderer, Hans J. Briegel.
+Free Energy Projective Simulation (FEPS): Active inference with interpretability.
+arXiv:2411.14991, 2024.
+
+\bibitem{bazargani2025brain}
+Mehran H. Bazargani, Szymon Urbas, Karl Friston.
+Brain in the Dark: Design Principles for Neuromimetic Inference under the Free Energy Principle.
+arXiv:2502.08860, 2025.
+
+\bibitem{taniguchi2025beyond}
+Tadahiro Taniguchi.
+Beyond Individuals: Collective Predictive Coding for Memory, Attention, and the Emergence of Language.
+\textit{Cognitive Neuroscience}, 2025. (arXiv:2508.xxxxx)
+
+\bibitem{innocenti2025mupc}
+Federica Innocenti, E. M. Achour, C. L. Buckley.
+µPC: Scaling Predictive Coding to 100+ Layer Networks.
+arXiv:2505.13124, 2025.
+
+\bibitem{innocenti2025jpc}
+Federica Innocenti, E. M. Achour, C. L. Buckley.
+JPC: Flexible Inference for Predictive Coding Networks in JAX.
+arXiv:2412.03676, 2024.
+
+\bibitem{pinchetti2026training}
+Luca Pinchetti et al.
+Training a Predictive Coding Network on ImageNet using Equilibrium Propagation.
+arXiv:2606.03584, 2026.
+
 \bibitem{kanerva1988sparse}
 Pentti Kanerva.
 Sparse distributed memory.
 \textit{MIT Press}, 1988.
+
+\bibitem{doshi2025automated}
+Vivan Doshi.
+Automated Discovery of Conservation Laws via Hybrid Neural ODE-Transformers.
+arXiv:2511.00102, 2025.
+
+\bibitem{ecleirs2025}
+ECLEIRS: Exact conservation law embedded identification of reduced states for parameterized partial differential equations from sparse and noisy data.
+arXiv:2506.18855, 2025.
 
 \end{thebibliography}
 

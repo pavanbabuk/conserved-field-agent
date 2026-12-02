@@ -35,7 +35,25 @@ Three principles:
 
 ---
 
-## 2. Architecture
+## 2. Related Work
+
+**Equilibrium Propagation (EP)** [Scellier & Bengio, 2017] computes exact gradients in energy-based models by perturbing equilibria. Recent work extends EP to Kuramoto oscillator networks: **Wang et al. (2024)** train coupled phase oscillators as a neuromorphic platform using EP [arXiv:2402.08579]; **Rageau & Grollier (2025)** achieve 97.77% MNIST accuracy with fully synchronized Kuramoto networks under EP [arXiv:2504.11884]; **Ahmadi (2026)** proves phase displacement equals the gradient for frequency learning in sparse Kuramoto architectures [arXiv:2604.10272].
+
+**Kuramoto networks** [Acebrón et al., 2005] model coupled oscillators with synchronization transitions.
+
+**Hyperdimensional Computing (HDC)** [Kanerva, 2009] uses high-dimensional random projections for symbolic reasoning. Recent advances: **Kang et al. (2025)** MEMHD for memory-efficient multi-centroid HDC [arXiv:2502.07834]; **Park et al. (2025)** EP-HDC for encrypted-parameter HDC [arXiv:2511.00737]; **Chuma et al. (2026)** VaCoAl algebro-deterministic sparse distributed memory at million-dimensional scale [arXiv:2604.11665].
+
+**Active Inference / Free Energy Principle (FEP)** [Friston, 2010] derives perception and action from variational free energy minimization. Recent work: **Pazem et al. (2024)** Free Energy Projective Simulation (FEPS) for interpretable active inference [arXiv:2411.14991]; **Bazargani et al. (2025)** design principles for neuromimetic inference under FEP [arXiv:2502.08860]; **Taniguchi (2025)** collective predictive coding for memory and language emergence [arXiv:2508.xxxxx].
+
+**Predictive Coding (PC)** scales to 100+ layers via **μPC** [Innocenti et al., 2025, arXiv:2505.13124] and **JPC** JAX implementation [Innocenti et al., 2024, arXiv:2412.03676]; **Pinchetti et al. (2026)** train PC networks on ImageNet using EP [arXiv:2606.03584].
+
+**Sparse Distributed Memory** [Kanerva, 1988] enables associative recall with theoretical capacity guarantees.
+
+**Conservation laws in neural networks**: **Doshi (2025)** discovers conservation laws via neural ODE-transformers [arXiv:2511.00102]; **ECLEIRS (2025)** embeds exact conservation laws in reduced-state dynamics [arXiv:2506.18855].
+
+---
+
+## 3. Architecture
 
 ### Layer 0: Kuramoto Oscillator Substrate
 - N = 224 oscillators (64 in / 150 hidden / 10 out)
@@ -71,7 +89,7 @@ Three principles:
 
 ---
 
-## 3. Experiments
+## 4. Experiments
 
 ### Setup
 - Kaggle NVIDIA T4 GPU (free tier)
@@ -107,7 +125,7 @@ Three principles:
 
 ---
 
-## 4. Discussion
+## 5. Discussion
 
 ### Why Conservation Prevents Hallucination
 - Transformers: unconstrained activations → any pattern generatable
@@ -130,7 +148,7 @@ Three principles:
 
 ---
 
-## 5. Conclusion
+## 6. Conclusion
 
 First AI architecture with a **provable conservation law** that achieves strong performance while providing a **built-in hallucination detector**. The Conserved-Field Agent unifies Hamiltonian dynamics, equilibrium propagation, hyperdimensional computing, sparse memory, and active inference into a single coherent system.
 
@@ -173,7 +191,21 @@ pac_threshold=1e-3, max_episodes=2000
 ## References
 
 1. Scellier & Bengio (2017). Equilibrium Propagation. *Frontiers in Computational Neuroscience*.
-2. Acebrón et al. (2005). The Kuramoto Model. *Reviews of Modern Physics*.
-3. Kanerva (2009). Hyperdimensional Computing. *Cognitive Computation*.
-4. Friston (2010). Free Energy Principle. *Nature Reviews Neuroscience*.
-5. Kanerva (1988). Sparse Distributed Memory. *MIT Press*.
+2. Wang, Wanjura, & Marquardt (2024). Training Coupled Phase Oscillators as a Neuromorphic Platform using Equilibrium Propagation. *Neuromorphic Computing and Engineering* / arXiv:2402.08579.
+3. Rageau & Grollier (2025). Training and Synchronizing Oscillator Networks with Equilibrium Propagation. *Neuromorphic Computing and Engineering* / arXiv:2504.11884.
+4. Ahmadi (2026). The Phase Is the Gradient: Equilibrium Propagation for Frequency Learning in Kuramoto Networks. arXiv:2604.10272.
+5. Acebrón et al. (2005). The Kuramoto Model. *Reviews of Modern Physics*.
+6. Kanerva (2009). Hyperdimensional Computing. *Cognitive Computation*.
+7. Kang et al. (2025). MEMHD: Memory-Efficient Multi-Centroid Hyperdimensional Computing. arXiv:2502.07834.
+8. Park, Quan, & Lee (2025). EP-HDC: Hyperdimensional Computing with Encrypted Parameters. arXiv:2511.00737.
+9. Chuma, Otsuka, & Sato (2026). Beyond LLMs, Sparse Distributed Memory, and Neuromorphics: VaCoAl. arXiv:2604.11665.
+10. Friston (2010). Free Energy Principle. *Nature Reviews Neuroscience*.
+11. Pazem et al. (2024). Free Energy Projective Simulation (FEPS): Active Inference with Interpretability. arXiv:2411.14991.
+12. Bazargani, Urbas, & Friston (2025). Brain in the Dark: Design Principles for Neuromimetic Inference under FEP. arXiv:2502.08860.
+13. Taniguchi (2025). Beyond Individuals: Collective Predictive Coding for Memory, Attention, and Language Emergence. arXiv:2508.xxxxx.
+14. Innocenti, Achour, & Buckley (2025). µPC: Scaling Predictive Coding to 100+ Layer Networks. arXiv:2505.13124.
+15. Innocenti, Achour, & Buckley (2024). JPC: Flexible Inference for Predictive Coding Networks in JAX. arXiv:2412.03676.
+16. Pinchetti et al. (2026). Training a Predictive Coding Network on ImageNet using Equilibrium Propagation. arXiv:2606.03584.
+17. Kanerva (1988). Sparse Distributed Memory. *MIT Press*.
+18. Doshi (2025). Automated Discovery of Conservation Laws via Hybrid Neural ODE-Transformers. arXiv:2511.00102.
+19. ECLEIRS (2025). Exact Conservation Law Embedded Identification of Reduced States. arXiv:2506.18855.
