@@ -151,6 +151,10 @@ All experiments on Kaggle T4 GPU (30h/week free quota):
 
 **Self-contained script:** `kaggle_run_cfa_orchestrator.py` (14 KB, zero external dependencies)
 
+**Zenodo DOI:** 10.5281/zenodo.24751793
+
+**GitHub:** github.com/pavanbabuk/conserved-field-agent
+
 ---
 
 ## Hyperparameters
