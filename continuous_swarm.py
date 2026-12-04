@@ -12,7 +12,7 @@ try:
 except ImportError:
     websockets = None
 
-sys.path.insert(0, '/Users/pavankottu/conserved_field_agent')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 
@@ -433,7 +433,6 @@ loadState();
 
 
 if __name__ == '__main__':
-    import hashlib
     swarm = ContinuousSwarm()
     try:
         swarm.start()
