@@ -1,0 +1,3 @@
+[submodule "swarm_desk"]
+	path = swarm_desk
+	url = https://github.com/pavanbabuk/swarm-desk.git
