@@ -3,7 +3,7 @@
 Continuous CFA Research Swarm - runs every second, drives virtual office UI.
 Fast, stable, learns over time. No diverging PAC.
 """
-import sys, json, time, os, threading, subprocess, signal, asyncio, hashlib
+import sys, json, time, os, threading, subprocess, signal, asyncio, hashlib, atexit
 from pathlib import Path
 from datetime import datetime
 
@@ -12,7 +12,7 @@ try:
 except ImportError:
     websockets = None
 
-sys.path.insert(0, '/Users/pavankottu/conserved_field_agent')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 
@@ -167,6 +167,19 @@ class ContinuousSwarm:
         self.run_dir = None
         self.office_update_callback = None
         
+        # --- Phase 1: Watchdog & Control ---
+        self._last_best_pac = self.best_pac
+        self._engineer_paused = False
+        self._restart_count = 0
+        
+        # --- Phase 1: Persistence ---
+        self.state_dir = Path('/Users/pavankottu/conserved_field_agent/.swarm_state')
+        self.state_dir.mkdir(exist_ok=True)
+        self.persistent_state_file = self.state_dir / 'persistent.json'
+        self.experiment_log_file = self.state_dir / 'experiment.jsonl'
+        self._load_persistent_state()
+        atexit.register(self._save_persistent_state)
+        
     def start(self):
         self.running = True
         self.cycle = 0
@@ -267,6 +280,13 @@ loadState();
             
             # ---- ENGINEER: Runs CFA episodes ----
             engineer = self.bot_map['engineer']
+            if self._engineer_paused:
+                engineer.set_status('idle', '⏸️ Paused')
+                self._update_bot_positions()
+                self._write_state_file()
+                time.sleep(0.5)
+                continue
+            
             engineer.set_status('executing', f'Running 5 episodes')
             self._update_bot_positions()
             self._write_state_file()
@@ -306,6 +326,8 @@ loadState();
             # Save run data periodically
             if self.cycle % 10 == 0:
                 self._save_run_data(metrics)
+                self._log_experiment(self.cycle, metrics)
+                self._save_persistent_state()
             
             analyst.set_status('searching', 'Checking for patterns')
             self._update_bot_positions()
@@ -335,6 +357,15 @@ loadState();
             elapsed = time.time() - cycle_start
             sleep_time = max(0.5, 2.0 - elapsed)
             time.sleep(sleep_time)
+            
+            # --- Watchdog: Track health ---
+            if self.cycle % 50 == 0:
+                # Check for stuck condition
+                if self.best_pac == self._last_best_pac and self.cycle > 50:
+                    analyst.log(f'⚠️  No PAC improvement since cycle {self.cycle - 50} - checking reset')
+                self._last_best_pac = self.best_pac
+                # Periodic health log
+                self.log_all(f'💓 Health: cycle={self.cycle}, best_pac={self.best_pac:.6f}, episodes={self.cfa_agent.episode}')
     
     def _save_run_data(self, metrics):
         if not self.run_dir:
@@ -355,7 +386,7 @@ loadState();
         runs_root = Path('/Users/pavankottu/conserved_field_agent/.runs')
         if runs_root.exists():
             for run_dir in runs_root.iterdir():
-                if run_dir.is_dir() and run_dir.name != Path(self.run_dir).name:
+                if run_dir.is_dir() and self.run_dir is not None and run_dir.name != Path(self.run_dir).name:
                     # Archive if older than 1 hour
                     mtime = datetime.fromtimestamp(run_dir.stat().st_mtime)
                     if (datetime.now() - mtime).total_seconds() > 3600:
@@ -366,6 +397,70 @@ loadState();
                         import shutil
                         shutil.rmtree(run_dir)
                         maintenance_bot.log(f'Archived {run_dir.name}')
+    
+    # --- Phase 1: Persistence Methods ---
+    def _load_persistent_state(self):
+        """Load persisted state (best PAC, config, run_dir) on startup."""
+        if self.persistent_state_file.exists():
+            try:
+                with open(self.persistent_state_file) as f:
+                    data = json.load(f)
+                self.best_pac = data.get('best_pac', float('inf'))
+                self.cycle = data.get('cycle', 0)
+                # Restore agent weights if available
+                if 'weights' in data:
+                    weights_data = data['weights']
+                    for m in range(self.cfa_agent.n_modules):
+                        if m < len(weights_data):
+                            self.cfa_agent.weights[m] = np.array(weights_data[m])
+                # Restore run_dir if available
+                if 'run_dir' in data and Path(data['run_dir']).exists():
+                    self.run_dir = data['run_dir']
+                print(f"✅ Loaded persistent state: cycle={self.cycle}, best_pac={self.best_pac}")
+            except Exception as e:
+                print(f"⚠️  Failed to load persistent state: {e}")
+    
+    def _save_persistent_state(self):
+        """Persist best PAC, config, and agent weights."""
+        try:
+            data = {
+                'best_pac': self.best_pac if self.best_pac != float('inf') else None,
+                'cycle': self.cycle,
+                'weights': [w.tolist() for w in self.cfa_agent.weights],
+                'run_dir': self.run_dir,
+                'timestamp': datetime.now().isoformat()
+            }
+            tmp = self.persistent_state_file.with_suffix('.tmp')
+            with open(tmp, 'w') as f:
+                json.dump(data, f, indent=2)
+            tmp.replace(self.persistent_state_file)
+        except Exception as e:
+            print(f"⚠️  Failed to save persistent state: {e}")
+    
+    def _log_experiment(self, cycle: int, metrics: dict, action: str = "cycle"):
+        """Append structured JSONL experiment log."""
+        log_entry = {
+            'timestamp': datetime.now().isoformat(),
+            'cycle': cycle,
+            'action': action,
+            'pac': metrics.get('mean_pac'),
+            'best_pac': self.best_pac if self.best_pac != float('inf') else None,
+            'episodes': metrics.get('episodes'),
+            'success_rate': metrics.get('success_rate'),
+            'avg_sparsity': metrics.get('avg_sparsity'),
+            'total_reward': metrics.get('total_reward'),
+            'hyperparams': {
+                'n_modules': self.cfa_agent.n_modules,
+                'module_dim': self.cfa_agent.module_dim,
+                'lr': self.cfa_agent.lr
+            },
+            'weights_hash': hashlib.md5(str(self.cfa_agent.weights).encode()).hexdigest()[:16]
+        }
+        try:
+            with open(self.experiment_log_file, 'a') as f:
+                f.write(json.dumps(log_entry) + '\n')
+        except Exception as e:
+            print(f"⚠️  Failed to log experiment: {e}")
     
     def log_all(self, msg):
         for bot in self.bots:
@@ -422,21 +517,56 @@ loadState();
             bot = self.bot_map[bot_id]
             bot.set_status('idle', 'Approved ✓')
             bot.log(f'Command: Approve')
+            if bot_id == 'engineer':
+                self._engineer_paused = False
+                self.log_all('▶️ Engineer resumed')
         elif msg_type == 'reset' and bot_id in self.bot_map:
             bot = self.bot_map[bot_id]
             bot.set_status('idle', 'Reset')
             bot.log(f'Command: Reset')
+            if bot_id == 'engineer':
+                self.cfa_agent = FastCFAAgent()
+                self.best_pac = float('inf')
+                self.cycle = 0
+                self._last_best_pac = float('inf')
+                self._engineer_paused = False
+                self.log_all('🔄 CFA agent reset - weights reinitialized')
         elif msg_type == 'simulate':
             # Trigger a special event
             for bot in self.bots:
                 bot.set_status('collaborating', 'Simulated event')
+        elif msg_type == 'pause' and bot_id == 'engineer':
+            self._engineer_paused = True
+            self.log_all('⏸️  CFA episodes paused by command')
+        elif msg_type == 'resume' and bot_id == 'engineer':
+            self._engineer_paused = False
+            self.log_all('▶️  CFA episodes resumed by command')
+        elif msg_type == 'hyperparams' and bot_id == 'architect':
+            params = msg.get('params', {})
+            if 'lr' in params:
+                self.cfa_agent.lr = float(params['lr'])
+                self.log_all(f'📊 Learning rate updated to {self.cfa_agent.lr}')
 
 
 if __name__ == '__main__':
     import hashlib
+    
+    def watchdog_restarter(swarm, max_restarts=3):
+        """Watchdog that restarts the swarm on crash."""
+        for attempt in range(max_restarts):
+            try:
+                swarm.start()
+                return
+            except Exception as e:
+                print(f"❌ Swarm crashed (attempt {attempt+1}/{max_restarts}): {e}")
+                import traceback
+                traceback.print_exc()
+                time.sleep(5)
+        print("❌ Max restarts exceeded, exiting")
+    
     swarm = ContinuousSwarm()
     try:
-        swarm.start()
+        watchdog_restarter(swarm)
     except KeyboardInterrupt:
         swarm.stop()
         print('\nSwarm stopped gracefully.')
