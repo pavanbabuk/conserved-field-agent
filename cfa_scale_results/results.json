@@ -1,0 +1,70 @@
+{
+  "device": "cpu",
+  "configs": [
+    {
+      "name": "base_224",
+      "n_oscillators": 224,
+      "latent_dim": 2000,
+      "n_modules": 4,
+      "episodes": 50,
+      "wall_time_s": 2.670430898666382,
+      "time_per_episode_s": 0.05340861797332764,
+      "mean_pac": 3.708456416130066,
+      "final_pac": 3.7134697437286377,
+      "mean_reward": 0.3,
+      "success_rate": 0.3
+    },
+    {
+      "name": "mid_512",
+      "n_oscillators": 512,
+      "latent_dim": 10000,
+      "n_modules": 8,
+      "episodes": 30,
+      "wall_time_s": 2.4549853801727295,
+      "time_per_episode_s": 0.08183284600575765,
+      "mean_pac": 8.747582626342773,
+      "final_pac": 8.77184772491455,
+      "mean_reward": 0.16666666666666666,
+      "success_rate": 0.16666666666666666
+    },
+    {
+      "name": "large_1024",
+      "n_oscillators": 1024,
+      "latent_dim": 50000,
+      "n_modules": 8,
+      "episodes": 20,
+      "wall_time_s": 4.034654140472412,
+      "time_per_episode_s": 0.20173270702362062,
+      "mean_pac": 14.53741512298584,
+      "final_pac": 14.595165252685547,
+      "mean_reward": 0.2,
+      "success_rate": 0.2
+    },
+    {
+      "name": "xlarge_2048",
+      "n_oscillators": 2048,
+      "latent_dim": 50000,
+      "n_modules": 16,
+      "episodes": 10,
+      "wall_time_s": 9.257379055023193,
+      "time_per_episode_s": 0.9257379055023194,
+      "mean_pac": 30.055091857910156,
+      "final_pac": 30.50735092163086,
+      "mean_reward": 0.0,
+      "success_rate": 0.0
+    },
+    {
+      "name": "xxlarge_4096",
+      "n_oscillators": 4096,
+      "latent_dim": 100000,
+      "n_modules": 16,
+      "episodes": 10,
+      "wall_time_s": 363.0906069278717,
+      "time_per_episode_s": 36.30906069278717,
+      "mean_pac": 43.33933296203613,
+      "final_pac": 44.00334167480469,
+      "mean_reward": 0.1,
+      "success_rate": 0.1
+    }
+  ]
+}

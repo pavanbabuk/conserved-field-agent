@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CFA Swarm Dashboard</title>
+    <style>
+        body {
+            font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
+            color: var(--foreground);
+            background: transparent;
+            margin: 0;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 8px;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+        .status-badge {
+            background: #28a745;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        .card-body {
+            font-size: 0.9rem;
+            line-height: 1.4;
+            color: var(--muted-foreground);
+        }
+        .metric {
+            font-family: monospace;
+            font-size: 1.2rem;
+            color: var(--accent);
+            background: rgba(var(--accent-rgb), 0.1);
+            padding: 4px 8px;
+            border-radius: 4px;
+            align-self: flex-start;
+        }
+        .tag {
+            font-size: 0.75rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: var(--border);
+            color: var(--muted-foreground);
+        }
+        .footer {
+            font-size: 0.8rem;
+            color: var(--muted-foreground);
+            text-align: center;
+            margin-top: 16px;
+        }
+        .btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            text-decoration: none;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>CFA Swarm Dashboard</h1>
+        <div class="status-badge">SWARM_ID: deleg_d5427e37 (COMPLETED)</div>
+    </div>
+
+    <div class="grid">
+        <!-- Janitor Agent -->
+        <div class="card">
+            <div class="card-header">🧹 Janitor Agent</div>
+            <div class="card-body">
+                Scanned <code>Downloads</code> and <code>scratch</code>. Found 0B to clear (no files >500MB or >48h old).
+            </div>
+            <div class="metric">0B Saved</div>
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                <span class="tag">Scan: OK</span>
+                <span class="tag">Space: Full</span>
+            </div>
+        </div>
+
+        <!-- Researcher Agent -->
+        <div class="card">
+            <div class="card-header">🔬 Researcher Agent</div>
+            <div class="card-body">
+                Executed 1×10 step CFA smoke test (dim=224). All 5 layers stepped cleanly. Created <code>test_smoke.py</code>.
+            </div>
+            <div class="metric">PAC: 13.6627</div>
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                <span class="tag">Status: PASSED</span>
+                <span class="tag">Sparsity: 0.05</span>
+            </div>
+        </div>
+
+        <!-- Organizer Agent -->
+        <div class="card">
+            <div class="card-header">📂 Organizer Agent</div>
+            <div class="card-body">
+                Audited 3 project folders. Identified 12 byte-identical tracked files. Recommended underscore folder as source of truth.
+            </div>
+            <div class="metric">Truth: _ folder</div>
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                <span class="tag">Audit: DONE</span>
+                <span class="tag">Redundancy: HIGH</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        All agents completed in 113.6s. Resources utilized: 3 sub-processes (Python3, Shell).
+    </div>
+</body>
+</html>
