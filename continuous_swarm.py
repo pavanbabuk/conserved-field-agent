@@ -3,9 +3,14 @@
 Continuous CFA Research Swarm - runs every second, drives virtual office UI.
 Fast, stable, learns over time. No diverging PAC.
 """
-import sys, json, time, os, threading, subprocess, signal, asyncio, websockets
+import sys, json, time, os, threading, subprocess, signal, asyncio, hashlib
 from pathlib import Path
 from datetime import datetime
+
+try:
+    import websockets
+except ImportError:
+    websockets = None
 
 sys.path.insert(0, '/Users/pavankottu/conserved_field_agent')
 
@@ -169,6 +174,11 @@ class ContinuousSwarm:
         self._spawn_office_bridge()
         
         # Start WebSocket sender in background thread
+        if websockets is None:
+            self.log_all('⚠️ websockets not installed - office bridge via state file only')
+            self._run_loop()
+            return
+
         def run_ws():
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
