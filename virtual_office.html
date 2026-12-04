@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Virtual Office - AI Bot Swarm</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Pixelify Sans', monospace; }
+    @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    @keyframes waddle { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+    @keyframes pulse-glow { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+    @keyframes type { 0%, 100% { opacity: 0.3; } 33% { opacity: 1; } 66% { opacity: 0.3; } }
+    .animate-bounce-subtle { animation: bounce 0.8s ease-in-out infinite; }
+    .animate-waddle { animation: waddle 0.4s ease-in-out infinite; transform-origin: bottom center; }
+    .animate-float { animation: float 1.5s ease-in-out infinite; }
+    .animate-pulse-glow { animation: pulse-glow 1s ease-in-out infinite; }
+    .animate-type { animation: type 0.6s ease-in-out infinite; }
+    .worker-sprite { transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1), left 0.6s cubic-bezier(0.4, 0, 0.2, 1), top 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+    .worker-sprite.moving { animation: waddle 0.3s ease-in-out infinite; }
+    .speech-bubble { animation: float 1s ease-in-out infinite; }
+    .code-particle { animation: float 1s ease-out forwards; }
+    .drawer-enter { animation: slideUp 0.3s ease-out; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .zone-label { text-shadow: 1px 1px 0 rgba(0,0,0,0.3); }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #888; border-radius: 2px; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex items-center justify-center p-4">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback, useMemo } = React;
+
+    // Zone coordinates (360x240 canvas)
+    const ZONES = {
+      coding: { x: 30, y: 30, label: 'CODING', icon: '💻' },
+      research: { x: 260, y: 30, label: 'RESEARCH', icon: '🔍' },
+      sync: { x: 155, y: 100, label: 'SYNC', icon: '💬' },
+      coffee: { x: 30, y: 170, label: 'COFFEE', icon: '☕' },
+      alert: { x: 260, y: 170, label: 'ALERT', icon: '⚠️' }
+    };
+
+    const STATUS_TO_ZONE = {
+      coding: 'coding',
+      executing: 'coding',
+      searching: 'research',
+      reading: 'research',
+      collaborating: 'sync',
+      thinking: 'sync',
+      idle: 'coffee',
+      needs_approval: 'alert',
+      error: 'alert'
+    };
+
+    const STATUS_ICONS = {
+      coding: '💻', executing: '⚡',
+      searching: '🔍', reading: '📖',
+      collaborating: '💬', thinking: '🤔',
+      idle: '☕', zzz: '💤',
+      needs_approval: '❓', error: '❗'
+    };
+
+    // Demo bots
+    const DEMO_BOTS = [
+      { id: 'mochi', name: 'Mochi', color: '#ffb3d9', colorDark: '#ff80b3' },
+      { id: 'byte', name: 'Byte', color: '#80dfff', colorDark: '#33ccff' },
+      { id: 'pip', name: 'Pip', color: '#ffd980', colorDark: '#ffcc33' },
+      { id: 'nova', name: 'Nova', color: '#b3ff80', colorDark: '#80ff33' }
+    ];
+
+    // Worker Sprite Component
+    function Worker({ bot, x, y, targetX, targetY, status, isMoving, onClick, onHover, onLeave }) {
+      const moving = isMoving && (Math.abs(x - targetX) > 1 || Math.abs(y - targetY) > 1);
+      const statusIcon = STATUS_ICONS[status] || '🤖';
+      
+      return (
+        <div
+          className={`worker-sprite ${moving ? 'moving' : ''}`}
+          style={{ 
+            left: x, 
+            top: y,
+            zIndex: 10
+          }}
+          onClick={(e) => { e.stopPropagation(); onClick(bot.id); }}
+          onMouseEnter={() => onHover(bot)}
+          onMouseLeave={onLeave}
+        >
+          {/* Speech bubble */}
+          <div className="speech-bubble absolute -top-6 left-1/2 -translate-x-1/2 text-xs whitespace-nowrap bg-slate-800 text-slate-100 px-1.5 py-0.5 rounded pointer-events-none">
+            {statusIcon}
+          </div>
+          
+          {/* Worker body */}
+          <div className="relative w-8 h-10">
+            {/* Head */}
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-5 rounded-t-lg" style={{ backgroundColor: bot.color }}>
+              {/* Eyes */}
+              <div className="flex justify-between px-1 pt-1">
+                <div className="w-1 h-1 rounded-full bg-slate-900 animate-bounce-subtle" style={{ animationDelay: '0s' }}></div>
+                <div className="w-1 h-1 rounded-full bg-slate-900 animate-bounce-subtle" style={{ animationDelay: '0.15s' }}></div>
+              </div>
+            </div>
+            
+            {/* Body */}
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 w-5 h-5 rounded-b-lg" style={{ backgroundColor: bot.colorDark }}>
+              {/* Arms */}
+              <div className="absolute -left-1 top-1 w-1 h-3 rounded" style={{ backgroundColor: bot.color }}></div>
+              <div className="absolute -right-1 top-1 w-1 h-3 rounded" style={{ backgroundColor: bot.color }}></div>
+            </div>
+            
+            {/* Legs - animated when moving */}
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 flex justify-between w-5">
+              <div className={`w-1.5 h-2 rounded-b bg-slate-700 ${moving ? 'animate-waddle' : ''}`} style={{ animationDelay: '0s' }}></div>
+              <div className={`w-1.5 h-2 rounded-b bg-slate-700 ${moving ? 'animate-waddle' : ''}`} style={{ animationDelay: '0.1s' }}></div>
+            </div>
+          </div>
+          
+          {/* Name label */}
+          <div className="absolute bottom-[-14px] left-1/2 -translate-x-1/2 text-[8px] text-slate-400 whitespace-nowrap px-1 rounded" style={{ backgroundColor: bot.colorDark }}>
+            {bot.name}
+          </div>
+        </div>
+      );
+    }
+
+    // Zone Station Component
+    function ZoneStation({ zone, workersHere }) {
+      const zoneColors = {
+        coding: 'from-amber-900/30 to-amber-800/20',
+        research: 'from-blue-900/30 to-blue-800/20',
+        sync: 'from-purple-900/30 to-purple-800/20',
+        coffee: 'from-orange-900/30 to-orange-800/20',
+        alert: 'from-yellow-900/30 to-yellow-800/20'
+      };
+      
+      const zoneIcons = {
+        coding: (
+          <div className="w-10 h-8 relative">
+            <div className="absolute bottom-0 left-1 w-6 h-3 bg-amber-700 rounded-t"></div>
+            <div className="absolute bottom-0 right-1 w-6 h-3 bg-amber-700 rounded-t"></div>
+            <div className="absolute top-1 left-1/2 -translate-x-1/2 w-5 h-2 bg-slate-700 rounded animate-pulse-glow"></div>
+            <div className="absolute top-1 left-1/2 -translate-x-1/2 w-4 h-1 bg-amber-400/50 rounded animate-type"></div>
+            <div className="absolute top-1 left-1/2 -translate-x-1/2 w-3 h-1 bg-amber-400/30 rounded animate-type" style={{ animationDelay: '0.2s' }}></div>
+          </div>
+        ),
+        research: (
+          <div className="w-10 h-8 relative">
+            <div className="absolute bottom-0 left-0 w-4 h-5 bg-blue-700 rounded-l"></div>
+            <div className="absolute bottom-0 right-0 w-4 h-5 bg-blue-700 rounded-r"></div>
+            <div className="absolute top-1 left-1 w-2 h-5 bg-blue-600/50 rounded"></div>
+            <div className="absolute top-1 left-4 w-2 h-4 bg-blue-500/40 rounded"></div>
+            <div className="absolute top-1 right-1 w-2 h-5 bg-blue-600/50 rounded"></div>
+            <div className="absolute top-1 right-4 w-2 h-4 bg-blue-500/40 rounded"></div>
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3 h-3 bg-blue-400/30 rounded-full animate-float"></div>
+          </div>
+        ),
+        sync: (
+          <div className="w-12 h-10 relative">
+            <div className="absolute bottom-1 left-1/2 -translate-x-1/2 w-10 h-2 rounded-full bg-purple-700"></div>
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-purple-600"></div>
+            <div className="absolute top-1 left-1/2 -translate-x-1/2 w-4 h-4 bg-purple-400/30 rounded-full animate-pulse-glow"></div>
+            {workersHere.length >= 2 && (
+              <div className="speech-bubble absolute top-2 left-1/2 -translate-x-1/2 text-xs bg-slate-700 text-slate-100 px-1.5 py-0.5 rounded-full whitespace-nowrap">
+                ...
+              </div>
+            )}
+          </div>
+        ),
+        coffee: (
+          <div className="w-10 h-8 relative">
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-4 bg-orange-700 rounded-t"></div>
+            <div className="absolute bottom-2 right-0 w-2 h-5 bg-orange-800 rounded-r"></div>
+            <div className="absolute bottom-4 right-1 w-1.5 h-2 bg-amber-300/80 rounded animate-float"></div>
+            <div className="absolute bottom-4 right-2 w-0.5 h-1.5 bg-amber-200/60 rounded animate-float" style={{ animationDelay: '0.3s' }}></div>
+            <div className="absolute bottom-1 left-1 w-5 h-3 bg-slate-700/50 rounded-t"></div>
+          </div>
+        ),
+        alert: (
+          <div className="w-10 h-8 relative">
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-3 bg-yellow-600 rounded-t"></div>
+            <div className="absolute top-1 left-1/2 -translate-x-1/2 w-0 h-0 border-4 border-transparent border-b-6 border-yellow-400 animate-pulse-glow"></div>
+            <div className="absolute top-5 left-1/2 -translate-x-1/2 text-[10px] font-bold text-yellow-300 animate-bounce-subtle">!</div>
+          </div>
+        )
+      };
+
+      return (
+        <div className="relative" style={{ left: zone.x - 5, top: zone.y - 5 }}>
+          <div className={`bg-gradient-to-br ${zoneColors[zone.id]} rounded-lg p-2 border border-slate-700/50`}>
+            {zoneIcons[zone.id]}
+          </div>
+          <div className="zone-label absolute -bottom-4 left-1/2 -translate-x-1/2 text-[8px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+            {zone.label}
+          </div>
+        </div>
+      );
+    }
+
+    // Tooltip Component
+    function Tooltip({ bot, status, taskText, x, y, visible }) {
+      if (!visible || !bot) return null;
+      return (
+        <div className="fixed pointer-events-none z-50" style={{ left: x + 10, top: y - 30 }}>
+          <div className="bg-slate-800/95 border border-slate-600 rounded px-2 py-1 text-xs whitespace-nowrap shadow-lg">
+            <span className="font-bold" style={{ color: bot.colorDark }}>{bot.name}</span>
+            <span className="text-slate-400 ml-1">:</span>
+            <span className="ml-1 capitalize">{status.replace('_', ' ')}</span>
+            {taskText && <span className="text-slate-500 ml-1">- {taskText}</span>}
+          </div>
+        </div>
+      );
+    }
+
+    // Log Drawer Component
+    function LogDrawer({ bot, logLines, onClose, onApprove, onReset, status }) {
+      if (!bot) return null;
+      const needsAction = status === 'needs_approval' || status === 'error';
+      
+      return (
+        <div className="drawer-enter fixed bottom-0 left-0 right-0 z-50 bg-slate-900 border-t border-slate-700 rounded-t-lg shadow-2xl h-64 flex flex-col">
+          <div className="flex items-center justify-between p-3 border-b border-slate-700">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: bot.color }}></div>
+              <span className="font-bold text-sm" style={{ color: bot.colorDark }}>{bot.name}</span>
+              <span className="px-1.5 py-0.5 text-[9px] rounded bg-slate-700 text-slate-300 uppercase">{status}</span>
+            </div>
+            <button onClick={onClose} className="text-slate-400 hover:text-slate-100 p-1">✕</button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-3 text-[10px] font-mono text-slate-300 space-y-1">
+            {logLines.slice(-30).map((line, i) => (
+              <div key={i} className="text-slate-400">{line}</div>
+            ))}
+          </div>
+          {needsAction && (
+            <div className="p-3 border-t border-slate-700 flex gap-2 justify-end">
+              <button onClick={onReset} className="px-3 py-1.5 text-xs rounded bg-slate-700 text-slate-200 hover:bg-slate-600">Reset</button>
+              <button onClick={onApprove} className="px-3 py-1.5 text-xs rounded font-bold text-slate-900" style={{ backgroundColor: bot.color }}>Approve</button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Code particles for coding zone
+    function CodeParticles({ active }) {
+      const particlesRef = useRef([]);
+      const [particles, setParticles] = useState([]);
+      
+      useEffect(() => {
+        if (!active) return;
+        const interval = setInterval(() => {
+          setParticles(prev => [
+            ...prev.slice(-15),
+            { id: Date.now(), x: Math.random() * 60 + 10, y: Math.random() * 30 + 15, char: ['{','}',';','()','[]','=>','const','let','var'][Math.floor(Math.random()*9)] }
+          ]);
+        }, 300);
+        return () => clearInterval(interval);
+      }, [active]);
+      
+      return (
+        <div className="pointer-events-none" style={{ left: ZONES.coding.x, top: ZONES.coding.y }}>
+          {particles.map(p => (
+            <div key={p.id} className="absolute text-[8px] animate-float text-amber-300/60 pointer-events-none" style={{ left: p.x, top: p.y }}>
+              {p.char}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    // Main Virtual Office Component
+    function VirtualOffice() {
+      const [bots, setBots] = useState(() => {
+        // Scatter bots across different zones initially
+        const initialPositions = {
+          mochi: { x: ZONES.coding.x, y: ZONES.coding.y, status: 'coding', taskText: 'Writing PAC module' },
+          byte: { x: ZONES.research.x, y: ZONES.research.y, status: 'searching', taskText: 'Reading arXiv paper' },
+          pip: { x: ZONES.sync.x, y: ZONES.sync.y, status: 'collaborating', taskText: 'Syncing with Analyst' },
+          nova: { x: ZONES.coffee.x, y: ZONES.coffee.y, status: 'idle', taskText: 'Coffee break ☕' }
+        };
+        return DEMO_BOTS.map(b => ({
+          ...b,
+          x: initialPositions[b.id].x,
+          y: initialPositions[b.id].y,
+          targetX: initialPositions[b.id].x,
+          targetY: initialPositions[b.id].y,
+          status: initialPositions[b.id].status,
+          taskText: initialPositions[b.id].taskText,
+          logLines: [`[${new Date().toLocaleTimeString()}] ${b.name} initialized`],
+          lastUpdate: Date.now()
+        }));
+      });
+      
+      const [selectedBotId, setSelectedBotId] = useState(null);
+      const [activeBotId, setActiveBotId] = useState(null); // For bottom status bar
+      const [hoveredBot, setHoveredBot] = useState(null);
+      const [hoverPos, setHoverPos] = useState({ x: 0, y: 0 });
+      const [simulate, setSimulate] = useState(true);
+      const simIntervalRef = useRef(null);
+      const logIntervalRef = useRef(null);
+
+      // Update bot state - external API
+      const updateBotState = useCallback((botId, updates) => {
+        setBots(prev => prev.map(bot => {
+          if (bot.id !== botId) return bot;
+          const newStatus = updates.status || bot.status;
+          const zone = ZONES[STATUS_TO_ZONE[newStatus] || 'coffee'];
+          return {
+            ...bot,
+            ...updates,
+            targetX: zone.x + (Math.random() - 0.5) * 20,
+            targetY: zone.y + (Math.random() - 0.5) * 20,
+            logLines: [
+              ...bot.logLines.slice(-50),
+              `[${new Date().toLocaleTimeString()}] ${updates.taskText || newStatus}`
+            ].slice(-100)
+          };
+        }));
+        // Also update active bot for bottom bar
+        setActiveBotId(botId);
+      }, []);
+
+      // Expose globally for demo
+      useEffect(() => {
+        window.updateBotState = updateBotState;
+        return () => { delete window.updateBotState; };
+      }, [updateBotState]);
+
+      // Auto-rotate active bot for bottom status bar
+      useEffect(() => {
+        if (!activeBotId || !simulate) return;
+        const rotate = setInterval(() => {
+          setBots(prev => {
+            const activeBot = prev.find(b => b.id === activeBotId);
+            if (activeBot && activeBot.status !== 'idle') {
+              return prev;
+            }
+            // Rotate to next bot
+            const idx = prev.findIndex(b => b.id === activeBotId);
+            const nextIdx = (idx + 1) % prev.length;
+            setActiveBotId(prev[nextIdx].id);
+            return prev;
+          });
+        }, 5000);
+        return () => clearInterval(rotate);
+      }, [activeBotId, simulate]);
+
+      // Initial active bot
+      useEffect(() => {
+        if (!activeBotId) setActiveBotId('mochi');
+      }, [activeBotId]);
+
+      // Simulation loop
+      useEffect(() => {
+        if (!simulate) return;
+        
+        const statuses = Object.keys(STATUS_TO_ZONE);
+        const tasks = {
+          coding: ['Writing module', 'Refactoring PAC bus', 'Fixing shape bug', 'Adding tests'],
+          executing: ['Running 50-ep batch', 'Training step 42', 'Computing gradients', 'Checkpointing'],
+          searching: ['Reading PAC paper', 'Searching arXiv', 'Comparing baselines', 'Literature review'],
+          reading: ['Analyzing manifest', 'Reading logs', 'Reviewing PR', 'Studying config'],
+          collaborating: ['Syncing with Analyst', 'Planning next run', 'Discussing results', 'Code review'],
+          thinking: ['Designing experiment', 'Debugging divergence', 'Optimizing params', 'Architecting fix'],
+          idle: ['Coffee break', 'Stretching', 'Gazing at plants', 'Daydreaming'],
+          needs_approval: ['Waiting for deploy', 'Need human review', 'Checkpoint pending', 'Config approval'],
+          error: ['Shape mismatch!', 'OOM error', 'Import failed', 'NaN detected']
+        };
+
+        simIntervalRef.current = setInterval(() => {
+          setBots(prev => prev.map(bot => {
+            if (Math.random() < 0.15) {
+              const newStatus = statuses[Math.floor(Math.random() * statuses.length)];
+              const zone = ZONES[STATUS_TO_ZONE[newStatus]];
+              const taskList = tasks[newStatus] || ['Working...'];
+              return {
+                ...bot,
+                status: newStatus,
+                targetX: zone.x + (Math.random() - 0.5) * 20,
+                targetY: zone.y + (Math.random() - 0.5) * 20,
+                taskText: taskList[Math.floor(Math.random() * taskList.length)],
+                logLines: [
+                  ...bot.logLines.slice(-50),
+                  `[${new Date().toLocaleTimeString()}] ${taskList[Math.floor(Math.random() * taskList.length)]}`
+                ].slice(-100)
+              };
+            }
+            return bot;
+          }));
+        }, 4000);
+
+        // Smooth position interpolation
+        const posInterval = setInterval(() => {
+          setBots(prev => prev.map(bot => ({
+            ...bot,
+            x: bot.x + (bot.targetX - bot.x) * 0.15,
+            y: bot.y + (bot.targetY - bot.y) * 0.15
+          })));
+        }, 50);
+
+        // Live log updates
+        logIntervalRef.current = setInterval(() => {
+          setBots(prev => prev.map(bot => {
+            if (Math.random() < 0.1) {
+              return {
+                ...bot,
+                logLines: [
+                  ...bot.logLines.slice(-50),
+                  `[${new Date().toLocaleTimeString()}] ${bot.name}: ${['tick', 'heartbeat', 'check', 'ping'][Math.floor(Math.random()*4)]}`
+                ].slice(-100)
+              };
+            }
+            return bot;
+          }));
+        }, 8000);
+
+        return () => {
+          clearInterval(simIntervalRef.current);
+          clearInterval(posInterval);
+          clearInterval(logIntervalRef.current);
+        };
+      }, [simulate]);
+
+      // Determine which zone each bot is in
+      const botsByZone = useMemo(() => {
+        const map = {};
+        Object.keys(ZONES).forEach(k => map[k] = []);
+        bots.forEach(bot => {
+          const zoneKey = STATUS_TO_ZONE[bot.status] || 'coffee';
+          map[zoneKey].push(bot);
+        });
+        return map;
+      }, [bots]);
+
+      const selectedBot = bots.find(b => b.id === selectedBotId);
+
+      return (
+        <div className="relative w-[360px] h-[240px] bg-gradient-to-br from-amber-900/20 via-slate-900 to-blue-900/20 rounded-xl border border-slate-700/50 overflow-hidden shadow-2xl font-pixelify">
+          
+          {/* Floor pattern */}
+          <div className="absolute inset-0 opacity-5" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg width=\'20\' height=\'20\' viewBox=\'0 0 20 20\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Crect width=\'1\' height=\'1\' fill=\'%23ffffff\'/%3E%3C/svg%3E")' }}></div>
+          
+          {/* Potted plants */}
+          <div className="absolute bottom-2 left-2 w-6 h-8">
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-2 bg-amber-800 rounded-t"></div>
+            <div className="absolute bottom-2 left-0 w-6 h-4 bg-green-800/60 rounded"></div>
+            <div className="absolute bottom-4 left-1 w-4 h-3 bg-green-700/70 rounded-full"></div>
+          </div>
+          <div className="absolute bottom-2 right-2 w-6 h-8">
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-2 bg-amber-800 rounded-t"></div>
+            <div className="absolute bottom-2 left-0 w-6 h-4 bg-emerald-800/60 rounded"></div>
+            <div className="absolute bottom-4 left-1 w-4 h-3 bg-emerald-700/70 rounded-full"></div>
+          </div>
+
+          {/* Zone Stations */}
+          {Object.values(ZONES).map(zone => (
+            <ZoneStation key={zone.id} zone={{...zone, id: Object.keys(ZONES).find(k => ZONES[k] === zone)}} workersHere={botsByZone[Object.keys(ZONES).find(k => ZONES[k] === zone)] || []} />
+          ))}
+
+          {/* Code particles at coding desk */}
+          <CodeParticles active={botsByZone.coding.length > 0} />
+
+          {/* Workers */}
+          {bots.map(bot => (
+            <Worker
+              key={bot.id}
+              bot={bot}
+              x={bot.x}
+              y={bot.y}
+              targetX={bot.targetX}
+              targetY={bot.targetY}
+              status={bot.status}
+              onClick={setSelectedBotId}
+              onHover={(b) => { setHoveredBot(b); }}
+              onLeave={() => setHoveredBot(null)}
+            />
+          ))}
+
+          {/* Tooltip */}
+          <Tooltip
+            bot={hoveredBot}
+            status={hoveredBot?.status}
+            taskText={hoveredBot?.taskText}
+            x={hoverPos.x}
+            y={hoverPos.y}
+            visible={!!hoveredBot}
+          />
+
+          {/* Log Drawer */}
+          <LogDrawer
+            bot={selectedBot}
+            logLines={selectedBot?.logLines || []}
+            onClose={() => setSelectedBotId(null)}
+            onApprove={() => {
+              if (selectedBot) updateBotState(selectedBot.id, { status: 'coding', taskText: 'Approved - resuming work' });
+              setSelectedBotId(null);
+            }}
+            onReset={() => {
+              if (selectedBot) updateBotState(selectedBot.id, { status: 'idle', taskText: 'Reset to idle' });
+              setSelectedBotId(null);
+            }}
+            status={selectedBot?.status}
+          />
+
+          {/* Header */}
+          <div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none">
+            <div className="flex items-center gap-2 bg-slate-900/80 backdrop-blur px-3 py-1 rounded-lg border border-slate-700/50 pointer-events-auto">
+              <span className="text-xs font-bold text-amber-300">🏢 VIRTUAL OFFICE</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse-glow"></span>
+              <span className="text-[9px] text-slate-400">LIVE</span>
+            </div>
+            <div className="flex items-center gap-2 pointer-events-auto">
+              <label className="flex items-center gap-1.5 text-xs text-slate-300 bg-slate-900/80 backdrop-blur px-2 py-1 rounded-lg border border-slate-700/50 cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  checked={simulate} 
+                  onChange={(e) => setSimulate(e.target.checked)}
+                  className="w-3 h-3 accent-amber-400"
+                />
+                Simulate
+              </label>
+            </div>
+          </div>
+
+          {/* Legend */}
+          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-3 pointer-events-none">
+            {Object.entries(STATUS_TO_ZONE).map(([status, zone]) => (
+              <div key={status} className="flex items-center gap-1 px-1.5 py-0.5 bg-slate-900/80 backdrop-blur rounded border border-slate-700/50 text-[8px]">
+                <span>{STATUS_ICONS[status] || '🤖'}</span>
+                <span className="text-slate-400 capitalize hidden sm:inline">{status.replace('_', ' ')}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Persistent Bottom Status Bar */}
+          <div className="absolute bottom-0 left-0 right-0 h-10 bg-slate-900/95 backdrop-blur border-t border-slate-700/50 flex items-center justify-between px-3 z-40">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <div className="w-1.5 h-1.5 rounded-full animate-pulse-glow" style={{ backgroundColor: bots.find(b => b.id === activeBotId)?.color || '#4ecdc4' }}></div>
+              <span className="text-xs font-bold text-slate-200 whitespace-nowrap">
+                {bots.find(b => b.id === activeBotId)?.name || '—'}:
+              </span>
+              <span className="text-xs text-slate-400 truncate">
+                {bots.find(b => b.id === activeBotId)?.taskText || 'Idle'}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 ml-2">
+              <button
+                onClick={() => {
+                  if (activeBotId) updateBotState(activeBotId, { status: 'coding', taskText: 'Approved - resuming work' });
+                  setActiveBotId(null);
+                }}
+                className="px-2 py-1 text-[10px] font-bold rounded bg-green-600 text-white hover:bg-green-500 transition"
+              >
+                ✓ Approve
+              </button>
+              <button
+                onClick={() => {
+                  if (activeBotId) updateBotState(activeBotId, { status: 'idle', taskText: 'Reset' });
+                  setActiveBotId(null);
+                }}
+                className="px-2 py-1 text-[10px] rounded bg-slate-700 text-slate-300 hover:bg-slate-600 transition"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+
+          {/* Click-to-select bot for bottom bar */}
+          <div className="absolute inset-0 z-30 pointer-events-none">
+            {bots.map(bot => (
+              <div
+                key={bot.id}
+                className="absolute w-8 h-10 cursor-pointer pointer-events-auto"
+                style={{ left: bot.x, top: bot.y }}
+                onClick={() => setActiveBotId(bot.id)}
+              ></div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // Render
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<VirtualOffice />);
+  </script>
+</body>
+</html>
