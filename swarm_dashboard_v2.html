@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CFA Swarm Dashboard</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --fg: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --accent-dim: #1f6feb;
+    --danger: #f85149;
+    --success: #3fb950;
+    --border: #30363d;
+    --card: #161b22;
+    --canvas-bg: #0d1117;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--bg); color: var(--fg); line-height: 1.5;
+  }
+  header { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+  .badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; background: var(--accent-dim); color: #fff; }
+  .badge.offline { background: var(--danger); }
+  .offline-banner {
+    display: none; padding: 12px 24px; background: rgba(248, 81, 73, 0.15);
+    border-bottom: 1px solid var(--danger); color: var(--danger);
+    font-weight: 500; text-align: center;
+  }
+  .offline-banner.visible { display: block; }
+  .breakthrough-banner {
+    display: none; padding: 12px 24px; background: rgba(248, 81, 73, 0.2);
+    border-bottom: 1px solid var(--danger); color: var(--danger);
+    font-weight: 600; font-size: 1.1rem; text-align: center; animation: pulse 1.5s infinite;
+  }
+  .breakthrough-banner.visible { display: block; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+  main { padding: 24px; display: grid; gap: 24px; max-width: 1400px; margin: 0 auto; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px;
+  }
+  .card h2 { margin: 0 0 12px; font-size: 0.85rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+  .stat-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .stat-label { color: var(--muted); font-size: 0.85rem; }
+  .stat-value { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stat-value.small { font-size: 1rem; }
+  #pacCanvas { width: 100%; height: 280px; display: block; background: var(--canvas-bg); border-radius: 4px; }
+  .sparsity-bars { display: flex; flex-direction: column; gap: 10px; }
+  .sparsity-bar { display: flex; align-items: center; gap: 12px; }
+  .sparsity-label { width: 120px; font-size: 0.8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sparsity-track { flex: 1; height: 18px; background: var(--bg); border-radius: 4px; overflow: hidden; position: relative; }
+  .sparsity-fill { height: 100%; background: linear-gradient(90deg, var(--accent-dim), var(--accent)); border-radius: 4px; transition: width 0.3s ease; }
+  .sparsity-value { width: 50px; text-align: right; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  td { color: var(--fg); }
+  tr:last-child td { border-bottom: none; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; }
+  .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
+  .status.running::before { background: var(--success); box-shadow: 0 0 6px var(--success); }
+  .status.idle::before { background: var(--muted); }
+  .status.error::before { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+  .status.unknown::before { background: var(--accent); }
+  .task-text { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 0.7rem; }
+  .log-cell { font-size: 0.65rem; color: var(--muted); max-width: 280px; }
+  .log-line { white-space: pre-wrap; word-break: break-word; margin: 1px 0; }
+  .manual-fallback {
+    margin-top: 16px; padding: 16px; background: var(--bg); border: 1px dashed var(--border); border-radius: 8px;
+  }
+  .manual-fallback summary { cursor: pointer; color: var(--muted); font-size: 0.8rem; }
+  .manual-fallback textarea {
+    width: 100%; min-height: 120px; margin-top: 12px; padding: 12px; background: var(--card);
+    border: 1px solid var(--border); border-radius: 4px; color: var(--fg); font-family: inherit; font-size: 0.75rem;
+    resize: vertical;
+  }
+  .manual-fallback button {
+    margin-top: 8px; padding: 8px 16px; background: var(--accent-dim); color: #fff; border: none;
+    border-radius: 4px; cursor: pointer; font-size: 0.75rem; font-weight: 500;
+  }
+  .manual-fallback button:hover { background: var(--accent); }
+  .manual-fallback .hint { margin-top: 8px; font-size: 0.7rem; color: var(--muted); }
+  @media (max-width: 900px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>CFA Swarm Dashboard</h1>
+  <span class="badge" id="connBadge">Connecting…</span>
+  <span style="margin-left:auto; color:var(--muted); font-size:0.75rem;">Poll: <span id="pollInterval">2</span>s</span>
+</header>
+<div class="offline-banner" id="offlineBanner"></div>
+<div class="breakthrough-banner" id="breakthroughBanner"></div>
+<main>
+  <section class="card" style="grid-column:1/-1;">
+    <h2>PAC History (last 300)</h2>
+    <canvas id="pacCanvas"></canvas>
+  </section>
+  <section class="card">
+    <h2>Cycle / Episode</h2>
+    <div class="stat-row"><span class="stat-label">Cycle</span><span class="stat-value" id="cycleVal">—</span></div>
+    <div class="stat-row"><span class="stat-label">Episode</span><span class="stat-value" id="episodeVal">—</span></div>
+    <div class="stat-row"><span class="stat-label">Best PAC</span><span class="stat-value" id="bestPacVal">—</span></div>
+    <div class="stat-row"><span class="stat-label">Mean PAC (window)</span><span class="stat-value small" id="meanPacVal">—</span></div>
+  </section>
+  <section class="card">
+    <h2>Per-Module Sparsity</h2>
+    <div class="sparsity-bars" id="sparsityBars"></div>
+  </section>
+  <section class="card" style="grid-column:1/-1;">
+    <h2>Bot Status</h2>
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Status</th><th>Task</th><th>Last 5 Log Lines</th></tr>
+      </thead>
+      <tbody id="botTableBody"></tbody>
+    </table>
+  </section>
+  <section class="card" style="grid-column:1/-1;">
+    <h2>Manual State Fallback</h2>
+    <details class="manual-fallback">
+      <summary>Paste raw state JSON here (used when API is offline)</summary>
+      <textarea id="manualJson" placeholder='{"bots":{},"cycle":0,"best_pac":null}'></textarea>
+      <button id="applyManualBtn">Apply Manual State</button>
+      <div class="hint">Expected shape: { "bots": { "id": { "status", "taskText", "logLines": [...] } }, "cycle": int, "best_pac": float|null, "episode": int?, "modules": { "name": { "sparsity": float } }? }</div>
+    </details>
+  </section>
+</main>
+<script>
+(() => {
+  const API_URL = 'http://localhost:8090/api/state';
+  const POLL_MS = 2000;
+  const MAX_HISTORY = 300;
+  const FAIL_THRESHOLD = 3;
+
+  let failCount = 0;
+  let pacHistory = [];
+  let bestPacHistory = [];
+  let isUsingManual = false;
+  let lastRenderedState = null;
+
+  const canvas = document.getElementById('pacCanvas');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+  }
+  resizeCanvas();
+  window.addEventListener('resize', () => { resizeCanvas(); drawChart(); });
+
+  function setBadge(text, offline = false) {
+    const b = document.getElementById('connBadge');
+    b.textContent = text;
+    b.classList.toggle('offline', offline);
+  }
+  function showOffline(show, msg) {
+    const el = document.getElementById('offlineBanner');
+    el.textContent = msg || 'API offline - start SwarmDesk: python3 app.py (port 8090)';
+    el.classList.toggle('visible', show);
+  }
+  function showBreakthrough(show) {
+    document.getElementById('breakthroughBanner').classList.toggle('visible', show);
+    if (show) {
+      document.getElementById('breakthroughBanner').textContent = '🚨 BREAKTHROUGH: best_pac ≤ 0.001';
+    }
+  }
+
+  function safeGet(obj, path, defVal) {
+    return path.split('.').reduce((o, k) => (o && o[k] !== undefined ? o[k] : defVal), obj);
+  }
+
+  function normalizeState(raw) {
+    if (!raw || typeof raw !== 'object') return getDefaultState();
+    const bots = raw.bots || {};
+    const normBots = {};
+    for (const [id, bot] of Object.entries(bots)) {
+      normBots[id] = {
+        id,
+        name: bot.name || bot.id || id,
+        status: bot.status || 'unknown',
+        taskText: bot.taskText || bot.task || '',
+        logLines: Array.isArray(bot.logLines) ? bot.logLines.slice(-5) : (bot.log ? String(bot.log).split('\n').slice(-5) : [])
+      };
+    }
+    const modules = raw.modules || {};
+    const normModules = {};
+    for (const [name, mod] of Object.entries(modules)) {
+      normModules[name] = { name, sparsity: typeof mod.sparsity === 'number' ? mod.sparsity : (typeof mod === 'number' ? mod : 0) };
+    }
+    return {
+      bots: normBots,
+      cycle: Number(raw.cycle) || 0,
+      episode: Number(raw.episode) || 0,
+      best_pac: raw.best_pac !== null && raw.best_pac !== undefined ? Number(raw.best_pac) : null,
+      modules: normModules,
+      _raw: raw
+    };
+  }
+
+  function getDefaultState() {
+    return { bots: {}, cycle: 0, episode: 0, best_pac: null, modules: {} };
+  }
+
+  function updateStats(state) {
+    document.getElementById('cycleVal').textContent = state.cycle.toLocaleString();
+    document.getElementById('episodeVal').textContent = state.episode.toLocaleString();
+    const best = state.best_pac;
+    document.getElementById('bestPacVal').textContent = best !== null ? best.toFixed(6) : '—';
+    const mean = pacHistory.length ? (pacHistory.reduce((a,b)=>a+b,0)/pacHistory.length).toFixed(6) : '—';
+    document.getElementById('meanPacVal').textContent = mean;
+    showBreakthrough(best !== null && best <= 0.001);
+  }
+
+  function updateSparsity(state) {
+    const container = document.getElementById('sparsityBars');
+    const modules = state.modules;
+    if (!Object.keys(modules).length) {
+      container.innerHTML = '<div style="color:var(--muted);font-size:0.8rem;">No module data</div>';
+      return;
+    }
+    container.innerHTML = '';
+    for (const [name, mod] of Object.entries(modules)) {
+      const sparsity = Math.max(0, Math.min(1, Number(mod.sparsity) || 0));
+      const pct = (sparsity * 100).toFixed(1);
+      const div = document.createElement('div');
+      div.className = 'sparsity-bar';
+      div.innerHTML = `
+        <span class="sparsity-label" title="${name}">${name}</span>
+        <div class="sparsity-track"><div class="sparsity-fill" style="width:${pct}%"></div></div>
+        <span class="sparsity-value">${pct}%</span>
+      `;
+      container.appendChild(div);
+    }
+  }
+
+  function updateBotTable(state) {
+    const tbody = document.getElementById('botTableBody');
+    const bots = state.bots;
+    if (!Object.keys(bots).length) {
+      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;">No bots</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '';
+    for (const bot of Object.values(bots)) {
+      const tr = document.createElement('tr');
+      const logs = (bot.logLines || []).slice(-5).map(l => `<div class="log-line">${escapeHtml(String(l))}</div>`).join('');
+      tr.innerHTML = `
+        <td><strong>${escapeHtml(bot.name)}</strong></td>
+        <td><span class="status ${escapeHtml(bot.status)}">${escapeHtml(bot.status)}</span></td>
+        <td class="task-text" title="${escapeHtml(bot.taskText)}">${escapeHtml(bot.taskText)}</td>
+        <td class="log-cell">${logs || '<span style="color:var(--muted)">—</span>'}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function drawChart() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+
+    const padding = { top: 24, right: 16, bottom: 36, left: 56 };
+    const plotW = w - padding.left - padding.right;
+    const plotH = h - padding.top - padding.bottom;
+    if (plotW <= 0 || plotH <= 0) return;
+
+    ctx.save();
+    ctx.translate(padding.left, padding.top);
+
+    // Axes
+    ctx.strokeStyle = var_border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, plotH);
+    ctx.lineTo(plotW, plotH);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, plotH);
+    ctx.stroke();
+
+    // Grid lines (horizontal)
+    ctx.strokeStyle = 'rgba(48,54,61,0.5)';
+    ctx.lineWidth = 0.5;
+    for (let i = 1; i < 5; i++) {
+      const y = (plotH * i) / 5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(plotW, y);
+      ctx.stroke();
+    }
+
+    // Y-axis labels
+    ctx.fillStyle = var_muted;
+    ctx.font = '10px ui-monospace, monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    const maxVal = Math.max(1, ...pacHistory, ...bestPacHistory.filter(v => v !== null));
+    for (let i = 0; i <= 4; i++) {
+      const val = maxVal * (1 - i / 4);
+      const y = (plotH * i) / 4;
+      ctx.fillText(val.toFixed(4), -8, y);
+    }
+    ctx.textAlign = 'left';
+    ctx.fillText('PAC', -50, -10);
+
+    // X-axis labels
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (let i = 0; i <= 4; i++) {
+      const x = (plotW * i) / 4;
+      const idx = Math.floor((pacHistory.length - 1) * (i / 4));
+      ctx.fillText(String(idx), x, plotH + 6);
+    }
+    ctx.fillText('Step', plotW / 2, plotH + 22);
+
+    // Mean PAC line
+    if (pacHistory.length > 1) {
+      ctx.strokeStyle = var_accent;
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      pacHistory.forEach((v, i) => {
+        const x = (i / Math.max(1, MAX_HISTORY - 1)) * plotW;
+        const y = plotH - (v / maxVal) * plotH;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    // Best PAC markers
+    if (bestPacHistory.length) {
+      ctx.fillStyle = var_success;
+      bestPacHistory.forEach((v, i) => {
+        if (v === null || v === undefined) return;
+        const x = (i / Math.max(1, MAX_HISTORY - 1)) * plotW;
+        const y = plotH - (v / maxVal) * plotH;
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    ctx.restore();
+  }
+
+  // CSS var accessors for chart
+  const style = getComputedStyle(document.documentElement);
+  const var_border = style.getPropertyValue('--border').trim();
+  const var_muted = style.getPropertyValue('--muted').trim();
+  const var_accent = style.getPropertyValue('--accent').trim();
+  const var_success = style.getPropertyValue('--success').trim();
+
+  async function fetchState() {
+    if (isUsingManual) return null;
+    try {
+      const res = await fetch(API_URL, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      failCount = 0;
+      setBadge('Live');
+      showOffline(false);
+      return normalizeState(data);
+    } catch (e) {
+      failCount++;
+      if (failCount >= FAIL_THRESHOLD) {
+        setBadge('Offline', true);
+        showOffline(true);
+      } else {
+        setBadge(`Retry ${failCount}/${FAIL_THRESHOLD}`);
+      }
+      return null;
+    }
+  }
+
+  function applyState(state) {
+    lastRenderedState = state;
+    // Update PAC history
+    if (state.best_pac !== null && state.best_pac !== undefined) {
+      // Use best_pac as the series point; could also use mean from modules
+      pacHistory.push(state.best_pac);
+      bestPacHistory.push(state.best_pac);
+    } else if (pacHistory.length) {
+      // Carry forward last value if no new best_pac
+      pacHistory.push(pacHistory[pacHistory.length - 1]);
+      bestPacHistory.push(bestPacHistory[bestPacHistory.length - 1]);
+    }
+    if (pacHistory.length > MAX_HISTORY) {
+      pacHistory = pacHistory.slice(-MAX_HISTORY);
+      bestPacHistory = bestPacHistory.slice(-MAX_HISTORY);
+    }
+    updateStats(state);
+    updateSparsity(state);
+    updateBotTable(state);
+    drawChart();
+  }
+
+  async function poll() {
+    const state = await fetchState();
+    if (state) applyState(state);
+    setTimeout(poll, POLL_MS);
+  }
+
+  // Manual fallback handler
+  document.getElementById('applyManualBtn').addEventListener('click', () => {
+    const txt = document.getElementById('manualJson').value.trim();
+    if (!txt) return;
+    try {
+      const raw = JSON.parse(txt);
+      const state = normalizeState(raw);
+      isUsingManual = true;
+      setBadge('Manual', true);
+      showOffline(true, 'Using manual state — click "Live" to resume polling');
+      applyState(state);
+    } catch (e) {
+      alert('Invalid JSON: ' + e.message);
+    }
+  });
+
+  // Allow clicking badge to resume polling
+  document.getElementById('connBadge').addEventListener('click', () => {
+    if (isUsingManual) {
+      isUsingManual = false;
+      failCount = 0;
+      setBadge('Connecting…');
+      showOffline(false);
+    }
+  });
+
+  // Initial
+  applyState(getDefaultState());
+  poll();
+})();
+</script>
+</body>
+</html>
