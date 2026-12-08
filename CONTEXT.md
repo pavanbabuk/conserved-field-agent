@@ -35,15 +35,16 @@ source for its claim; nothing in the manuscript is asserted without a citation t
 |---|---|---|
 | `record_001.md` | Kaggle T4 "breakthrough" (PAC 3.92e-4, reward 0.999, success 1.0) — backfilled from `paper/results.json` + `.runs/manifest.json`; raw violation diverged to 632 | `INVALIDATED_RETRACTED` |
 | `record_002.md` | Bounded credit-routing tests; no rule reduces raw violation (A 5.17, B 5.10, C 5.58) | `INCONCLUSIVE` |
-| `record_003.md` | `Σpotential = Σtanh(potential)` is mathematically unlearnable under fresh external input | `DECISION_REQUIRED` (Option 1 adopted) |
-| `record_004.md` | Intermediate credit-routing probe | `[PASS \| FAIL]` template |
+| `record_003.md` | `Σpotential = Σtanh(potential)` is mathematically unlearnable under fresh external input | `SUPERSEDED_ADOPTED_OPTION_2_FLUX` |
+| `record_004.md` | TDCA task-reward ablation under force-projection | `FAIL_PROJECTION_BLOCKS_LEARNING` |
 | `record_005.md` | Per-step state projection erases learning (all conditions → −0.5000, residual 0.0000) | `COMPLETE` (negative result) |
-| `record_006.md` | Flux-conservation reformulation probes | `[PASS \| FAIL]` template |
+| `record_006.md` | TDCA task-reward ablation without projection | `PASS_UNPROJECTED_TDCA` |
 | `record_007.md` | Early flux ablation | `PASS_UNPROJECTED` |
 | `record_008.md` | 200-step flux ablation (`credit_lr=0.01`) | `FAIL_REWARD_NOISE_FLOOR` |
 | `record_009.md` | 1000-step 3-way ablation (axis-fix partial) | `SUPERSEDED_BY_RECORD_010` |
 | `record_010.md` | Oracle leverage +78.3989; 5-seed ablation; REINFORCE 4/5 vs no-routing, 0/5 vs TDCA | `PASS_LEVERAGE_EXISTS / FLUX_CONSERVATION_WORKS_TDCA_REPLACE` |
 | `record_011.md` | Packaged promotion, pytest/build/twine, release | `RELEASED_v0.1.0` |
+| `record_012.md` | Oracle-gap hyperparameter sweep; best stable `lr=-0.10`, `decay=0.99` → 44.39% of ceiling (defaults unchanged) | `HYPERPARAMETER_SWEEP_BEST_LR_0.1_DECAY_0.99` |
 
 > Note: `record_001.md` was reconstructed on 2026-12-07 from the machine-readable
 > sources (`paper/results.json` → `breakthrough_run`, `invalidated`,

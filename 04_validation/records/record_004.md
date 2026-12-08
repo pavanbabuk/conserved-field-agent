@@ -1,7 +1,7 @@
 ---
 id: record_004
 type: decision_memo
-status: [PASS | FAIL]
+status: FAIL_PROJECTION_BLOCKS_LEARNING
 date: 2026-12-07
 supersedes: record_003
 canonical_code: conserved_field_agent/pac_tdca.py

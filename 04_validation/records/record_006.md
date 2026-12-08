@@ -1,7 +1,7 @@
 ---
 id: record_006
 type: decision_memo
-status: [PASS | FAIL]
+status: PASS_UNPROJECTED_TDCA
 date: 2026-12-07
 supersedes: record_005
 canonical_code: conserved_field_agent/pac_tdca.py

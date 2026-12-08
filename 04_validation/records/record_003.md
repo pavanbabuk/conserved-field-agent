@@ -1,11 +1,12 @@
 ---
 id: record_003
 type: decision_memo
-status: DECISION_REQUIRED
+status: SUPERSEDED_ADOPTED_OPTION_2_FLUX
 date: 2026-12-07
 supersedes: record_002
 canonical_code: conserved_field_agent/pac_tdca.py
 blocker: L2 PAC Conservation Law (Mathematical Impossibility)
+resolution: Option 2 adopted — flux conservation on routing (no state projection)
 ---
 
 # Record 003: L2 PAC Conservation — Root Cause & Architectural Decision
