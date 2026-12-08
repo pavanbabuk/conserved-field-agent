@@ -140,10 +140,11 @@ def main():
     print(f"max_flux_violation = {flux:.2e} (must be <= 1e-12)")
     print(f"flux_ok={flux <= 1e-12}")
     # A negative result is a legitimate outcome here.
-    if hi < 0 or wins <= 5:
-        print("VERDICT: NO IMPROVEMENT (REINFORCE does not beat router-off on CartPole)")
+    if lo > 0:
+        print("VERDICT: improvement indicated (paired 95% CI strictly > 0)")
     else:
-        print("VERDICT: improvement indicated")
+        print(f"VERDICT: NO STATISTICALLY SIGNIFICANT IMPROVEMENT "
+              f"(95% CI [{lo:+.4f}, {hi:+.4f}] includes 0; wins={wins}/10)")
     print("=" * 88)
 
 

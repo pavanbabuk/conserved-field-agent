@@ -59,6 +59,14 @@ __version__ = "0.2.0"
 __author__ = "Pavan Kottu"
 __license__ = "MIT"
 
+# Optional PyTorch router. Guarded so `import conserved_field_agent` keeps working
+# with zero errors when torch is not installed.
+try:  # pragma: no cover - trivial import guard
+    from .torch_router import FluxConservedRouter  # noqa: F401
+    _HAS_TORCH_ROUTER = True
+except ImportError:  # torch (or its deps) unavailable
+    _HAS_TORCH_ROUTER = False
+
 __all__ = [
     # PAC + TDCA
     "PACConfig",
@@ -68,6 +76,8 @@ __all__ = [
     "PGTrainer",
     "PAC_TDCA_Integration",
     "run_pac_tdca_validation",
+    # Optional PyTorch router (requires the [torch] extra)
+    "FluxConservedRouter",
     # Full CFA
     "CFAConfig",
     "ConservedFieldAgent",

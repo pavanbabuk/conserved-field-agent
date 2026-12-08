@@ -43,6 +43,9 @@ docs = [
 gpu = [
     "kaggle>=1.7.0",
 ]
+torch = [
+    "torch>=2.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/pavanbabuk/conserved-field-agent"

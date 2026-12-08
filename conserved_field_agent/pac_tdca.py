@@ -91,11 +91,16 @@ class PACTreeNode:
     def get_state(self, key: str, version: int = None) -> np.ndarray:
         """Return the accumulated state for ``key`` in O(1).
 
-        ``version`` is accepted for API compatibility; the running accumulator
-        always reflects all deltas applied so far, so a historical version can no
-        longer be reconstructed once evicted (the prior implementation kept every
-        delta, which is what made step() O(T)).
+        Historical version lookup is not supported: the O(1) accumulator evicts
+        old deltas (that is what makes step() O(1) rather than O(T)), so a past
+        version can no longer be reconstructed. Passing ``version`` raises
+        ``ValueError`` rather than silently returning current state.
         """
+        if version is not None:
+            raise ValueError(
+                "Historical version lookup is no longer supported after O(1) "
+                "accumulator eviction"
+            )
         acc = self._acc.get(key)
         if acc is None:
             return np.zeros(self.module_dim)

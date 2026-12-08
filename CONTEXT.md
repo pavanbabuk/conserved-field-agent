@@ -50,6 +50,7 @@ source for its claim; nothing in the manuscript is asserted without a citation t
 | `record_013.md` | 95% CI gate (locked `-0.05`), v0.2.0 promotion + packaged verification (5/5, +33.80, 43.11%) | `RELEASED_v0.2.0` |
 | `record_014.md` | v0.3.0 Track 1: deterministic per-instance seeding + bit-exact `save`/`load` checkpointing; 5/5 seeds resume with 0.0 state/logit diff, flux 1e-12 | `PASS_CHECKPOINTING_VERIFIED` |
 | `record_015.md` | v0.3.0 Track 2: regime-shift FAIL (helps R1 +18.5, hurts R2-4 −44..−60, 0/10 wins; decay 0.90 mitigates to −4.78, still 0/10) + CartPole 9/10 wins, Δ +73.5, CI [−21.6,+168.7] includes 0 (KEEP as documented limitation) + PACTree O(T)→O(1) fix (step ratio 1.15×, deltas capped at 4096) | `MIXED_REGIME_FAIL_CARTPOLE_PASS_UNSCALED_CI` |
+| `record_016.md` | v0.3.0 Track 3: optional PyTorch `FluxConservedRouter` (`[torch]` extra) — exact NumPy parity (0.0 in tests, <=1.3e-12 after 1000 updates), flux <=1e-12 float64, autograd-verified; torch/cpu 3.1x @ (4,8) and **27.2x** @ (32,64) vs NumPy; MPS float32 only (~1e-7 flux, slower at small size). Plus hygiene: `get_state(version)` now raises, CartPole VERDICT requires CI>0 | `PASS_TORCH_ROUTER_VERIFIED` |
 
 > Note: `record_001.md` was reconstructed on 2026-12-07 from the machine-readable
 > sources (`paper/results.json` → `breakthrough_run`, `invalidated`,

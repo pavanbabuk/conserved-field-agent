@@ -53,6 +53,17 @@ def test_pactree_history_is_bounded():
     assert np.allclose(tree.get_state("k"), np.full(8, 500.0))
 
 
+def test_get_state_rejects_historical_version():
+    """Historical version lookup must raise ValueError, not silently return current state."""
+    tree = PACTreeNode(module_dim=8, max_history=4)
+    for _ in range(10):
+        tree.put_delta("k", np.ones(8))
+    # version=None still works (current state)
+    assert np.allclose(tree.get_state("k"), np.full(8, 10.0))
+    with pytest.raises(ValueError, match="Historical version lookup"):
+        tree.get_state("k", version=2)
+
+
 def test_pactree_get_state_does_not_scan_history():
     """get_state must be O(1): cost must not depend on total_deltas."""
     tree = PACTreeNode(module_dim=32, max_history=16)
