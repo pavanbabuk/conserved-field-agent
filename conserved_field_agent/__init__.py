@@ -55,7 +55,7 @@ from .sparse_reasoning_ai import (
     run_active_inference_test,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __author__ = "Pavan Kottu"
 __license__ = "MIT"
 

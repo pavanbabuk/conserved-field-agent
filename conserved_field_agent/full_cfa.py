@@ -84,7 +84,7 @@ class Layer1_HDCPhaseEncoder:
     
     def __init__(self, config: CFAConfig):
         self.config = config
-        from simulation.kuramoto_hdc_ep import HDCEncoder
+        from .kuramoto_hdc_ep import HDCEncoder  # package-relative: works in the installed wheel
         # Use actual number of oscillators from Layer 0 (input + hidden + output)
         n_actual_osc = config.n_input_osc + config.n_hidden_osc + config.n_output_osc
         self.hdc = HDCEncoder(config.hdc_dim, n_actual_osc)

@@ -1,6 +1,6 @@
 # CONTEXT.md — Conserved-Field Agent (CFA) · ICM Catalog
 
-**Project:** conserved-field-agent · **Version:** v0.2.0 (released) · **Updated:** 2026-12-07
+**Project:** conserved-field-agent · **Version:** v0.3.0 (`READY_FOR_RELEASE_v0.3.0`) · **Updated:** 2026-12-07
 **Repo:** https://github.com/pavanbabuk/conserved-field-agent
 
 This is the index of record (ICM = **I**ndex of **C**anonical **M**aterials) for the
@@ -13,14 +13,17 @@ are authoritative, and which manuscript to cite.
 
 | Artifact | Location | Status |
 |---|---|---|
-| PyPI package (current) | `conserved-field-agent==0.2.0` · https://pypi.org/project/conserved-field-agent/0.2.0/ | ✅ **RELEASED** |
+| PyPI package (current) | `conserved-field-agent==0.2.0` · https://pypi.org/project/conserved-field-agent/0.2.0/ | ✅ live |
+| v0.3.0 (local) | deterministic seeding + checkpointing, PACTree O(1), optional PyTorch router; built + verified, tag `v0.3.0`, **not yet uploaded** | 🟡 ready |
 | PyPI previous | `conserved-field-agent==0.1.0` · https://pypi.org/project/conserved-field-agent/0.1.0/ | ✅ live |
-| GitHub tag (current) | `v0.2.0` · https://github.com/pavanbabuk/conserved-field-agent/releases/tag/v0.2.0 | ✅ **RELEASED** |
+| GitHub tag (current) | `v0.2.0` · https://github.com/pavanbabuk/conserved-field-agent/releases/tag/v0.2.0 | ✅ live |
 | GitHub tag (previous) | `v0.1.0` · https://github.com/pavanbabuk/conserved-field-agent/releases/tag/v0.1.0 | ✅ live |
 | Install | `pip install conserved-field-agent==0.2.0` | ✅ |
 
-**Verified defaults (v0.2.0):** `conservation_mode="flux"`, `routing_mode="reinforce"`,
+**Verified defaults (v0.3.0):** `conservation_mode="flux"`, `routing_mode="reinforce"`,
 `reinforce_lr=-0.05`, `reinforce_reward_decay=0.99` (v0.1.0 shipped `-0.01`).
+New in v0.3.0: `PACConfig(seed=...)`, `agent.save()`/`load()`, O(1) PACTree,
+optional `FluxConservedRouter`.
 
 **Release gate evidence** (`04_validation/records/record_011.md`): pytest 12/12,
 packaged 5-seed verification 5/5 wins (mean Δ +7.05), `max_flux_violation` 1.00e-12,
@@ -51,6 +54,7 @@ source for its claim; nothing in the manuscript is asserted without a citation t
 | `record_014.md` | v0.3.0 Track 1: deterministic per-instance seeding + bit-exact `save`/`load` checkpointing; 5/5 seeds resume with 0.0 state/logit diff, flux 1e-12 | `PASS_CHECKPOINTING_VERIFIED` |
 | `record_015.md` | v0.3.0 Track 2: regime-shift FAIL (helps R1 +18.5, hurts R2-4 −44..−60, 0/10 wins; decay 0.90 mitigates to −4.78, still 0/10) + CartPole 9/10 wins, Δ +73.5, CI [−21.6,+168.7] includes 0 (KEEP as documented limitation) + PACTree O(T)→O(1) fix (step ratio 1.15×, deltas capped at 4096) | `MIXED_REGIME_FAIL_CARTPOLE_PASS_UNSCALED_CI` |
 | `record_016.md` | v0.3.0 Track 3: optional PyTorch `FluxConservedRouter` (`[torch]` extra) — exact NumPy parity (0.0 in tests, <=1.3e-12 after 1000 updates), flux <=1e-12 float64, autograd-verified; torch/cpu 3.1x @ (4,8) and **27.2x** @ (32,64) vs NumPy; MPS float32 only (~1e-7 flux, slower at small size). Plus hygiene: `get_state(version)` now raises, CartPole VERDICT requires CI>0 | `PASS_TORCH_ROUTER_VERIFIED` |
+| `record_017.md` | v0.3.0 release gate: installed wheel was **broken** (`full_cfa.py` imported `HDCEncoder` from unshipped top-level `simulation/`); fixed to package-relative import; 43/43 now pass against the installed wheel from a neutral CWD | `PACKAGING_FIX_VERIFIED_v0.3.0` |
 
 > Note: `record_001.md` was reconstructed on 2026-12-07 from the machine-readable
 > sources (`paper/results.json` → `breakthrough_run`, `invalidated`,

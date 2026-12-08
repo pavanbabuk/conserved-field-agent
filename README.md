@@ -134,11 +134,46 @@ osc.update_frequencies(grad, lr=0.01)
   column-stochastic routing matrices evaluated on Seed 42**, measured as the gap
   over `W_init` (`record_010` §1). It is a *single-seed random-search reference*,
   not a backprop upper bound or a per-seed attainable target.
-- **PACTree**: Delta-only persistent storage (12.5× memory savings)
+- **PACTree**: Delta-only persistent storage, **O(1) per step** as of v0.3.0
+  (previously O(T) — see below)
 - **Legacy**: TDCA-net credit assignment (trained via PGT) is retained behind
   `routing_mode="tdca"` for ablation and reproducibility; it is **not** the
   default and is **not** responsible for conservation.
 - **SEC Routing**: Symbolic Entropy Collapse for adaptive signal routing
+
+### v0.3.0 additions
+
+**Deterministic runs and checkpointing** (`record_014`)
+- `PACConfig(seed=...)` gives a per-instance RNG; two agents with the same seed
+  and identical inputs produce bit-identical trajectories, without touching the
+  global NumPy/torch RNG.
+- `agent.save(path)` / `PAC_TDCA_Integration.load(path)` write and restore a
+  `.npz` checkpoint (stdlib `json` + NumPy only) that continues **bit-exactly**:
+  module states, routing logits, REINFORCE baseline, step counter, and both RNG
+  streams. Verified across 5 seeds and across process boundaries.
+
+**PACTree O(T) → O(1)** (`record_015` §3)
+- `get_state()` previously replayed every retained delta, so `step()` grew with
+  step count. It now uses an O(1) running accumulator with bounded history.
+  Measured: 0.682 ms at step 100 → 0.784 ms at step 5,000 (**1.15×**, flat);
+  retained deltas cap at 4,096 instead of growing without bound.
+- Because history is evicted, `get_state(key, version=...)` raises `ValueError`.
+  `save()`/`load()` are unaffected and remain bit-exact.
+
+**Optional PyTorch router** (`record_016`)
+- `FluxConservedRouter(nn.Module)` provides the same column-stochastic flux
+  invariant natively inside the autograd graph: `routing_weights()` is a
+  `softmax(dim=0)` over persistent `[dst, src, dim]` logits.
+- `float64` parity with the NumPy router (0.0 in unit tests, ≤1.3e-12 after 1000
+  separate update steps); `flux_violation()` ≤ 1e-12.
+- Throughput vs NumPy at 1,000 steps: **3.11×** at `(num_modules=4, state_dim=8)`
+  and **27.24× at `(32, 64)`** on CPU.
+- **MPS is `float32` only** (the backend does not support `float64`), so its flux
+  violation is ~6e-8–3.6e-7 — use CPU/`float64` when the 1e-12 invariant matters.
+- `torch` is already a **core** dependency and every core module imports it at
+  top level, so `import conserved_field_agent` already requires torch. The
+  `[torch]` extra exists but the "runs without torch" property would need a
+  NumPy-only core refactor (deferred to a future release).
 
 ### Layer 3: Sparse Reasoning + Active Inference (`sparse_reasoning_ai.py`)
 - BDH-style sparse latent memory (2000D, 5% active)
@@ -180,6 +215,24 @@ cfa benchmark --steps 1000
 | Breakthrough | False | Expected for unoptimized run |
 
 > **Important**: The GPU result (PAC=16.14) reflects an *unoptimized* routing state where TDCA credits haven't converged. The CPU result (PAC=4.3e-15) uses the *correct* global sum law after conservation projection. They are **not** a correctness regression — they measure different things at different optimization stages.
+
+## Verified limitations
+
+We report what does **not** work, not only what does.
+
+- **Stationary tasks only.** REINFORCE routing degrades under abrupt regime
+  shifts: on a 4-regime streaming task it helps in the first regime (+18.5,
+  10/10 seeds) but actively hurts after every shift (−44 to −60, 0/10), for an
+  overall −141.9 (95% CI [−176.8, −107.0]). A faster baseline decay (0.90) cuts
+  the damage ~30× but never flips the sign. There is no shift-detection or
+  re-exploration mechanism in the update rule (`record_015` §1).
+- **CartPole-v1 is not statistically established.** Across 10 seeds the router
+  wins 9/10 and more than doubles mean return (68.0 → 141.6, Δ +73.5), but the
+  95% CI [−21.6, +168.7] includes 0 — two dominant seeds inflate the std. There
+  is also no policy head (fixed threshold readout), so this measures routing
+  leverage, not policy learning (`record_015` §2).
+- **No GPU or energy-efficiency claims.** Neither is measured by any validation
+  record.
 
 ## Paper
 

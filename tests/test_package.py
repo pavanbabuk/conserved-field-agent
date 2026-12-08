@@ -12,7 +12,7 @@ import pytest
 def test_import():
     """Test that main package imports work."""
     import conserved_field_agent as cfa
-    assert cfa.__version__ == "0.2.0"
+    assert cfa.__version__ == "0.3.0"
 
 
 def test_pac_config():
