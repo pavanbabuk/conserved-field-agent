@@ -16,3 +16,8 @@ build/
 # Local run state
 .runs/
 .swarm_state/
+
+# LaTeX build artifacts
+*.log
+*.aux
+*.xdv

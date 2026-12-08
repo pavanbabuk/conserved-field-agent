@@ -1,8 +1,8 @@
 # Draft v2 — Conservation as an Enforced Invariant, and a Verified Credit Router
 
-**Status:** release-aligned manuscript for `conserved-field-agent==0.1.0` · supersedes
+**Status:** release-aligned manuscript for `conserved-field-agent==0.2.0` · supersedes
 `paper/cfa_paper.md`, `paper/cfa_paper_preview.md`, `paper/cfa_paper.tex`
-**Grounded in:** `04_validation/records/record_002.md` … `record_011.md` (v0.1.0, `RELEASED_v0.1.0`)
+**Grounded in:** `04_validation/records/record_002.md` … `record_013.md` (v0.2.0, `READY_FOR_RELEASE_v0.2.0`)
 **Claim audit:** `05_paper/claim_audit.md` (line-by-line; all 13 numbers below re-verified)
 **Rule:** every quantitative claim below cites a specific `record_XXX.md`. Numbers appear only
 where a record contains them; nothing is extrapolated.
@@ -114,8 +114,23 @@ is the improving sign (`record_010` §2). Every logit update is followed by
 
 Ablation evidence that this router is the *working* one (`record_010` §5):
 the routing weights carry large task leverage — an oracle sweep of 50 random
-column-stochastic matrices found a best-vs-initial reward gap of **+78.3989**
-(`record_010` §1) — and REINFORCE captures a measurable part of it while TDCA does not.
+column-stochastic matrices on **Seed 42** found a best-vs-initial ($W_{init}$)
+reward gap of **+78.3989** (`record_010` §1) — and REINFORCE captures a
+measurable part of it while TDCA does not.
+
+> **Definition — "oracle ceiling".** The +78.3989 figure is the *best of 50
+> random column-stochastic routing matrices evaluated on Seed 42 only*, measured
+> as the gap over the initial weights $W_{init}$. It is a **single-seed
+> random-search reference**, not a backprop upper bound and not a per-seed
+> attainable target. "% of ceiling" throughout this draft means $\Delta_{	ext{vs off}} /
+> 78.3989$, i.e. a fraction of that one reference number.
+
+**v0.2.0 default.** The shipped `reinforce_lr` is **−0.05** (not −0.01),
+selected by a 5-seed hyperparameter sweep and a 95% CI gate (`record_012`,
+`record_013`): raising $|\eta|$ from 0.01 to 0.05 at decay 0.99 lifts capture from
+8.99% to 43.11% of the reference, and the paired difference against −0.10 is not
+significant ($\Delta = +0.9983$, 95% CI $[-7.5885, +9.5851]$, df = 4), so the
+safer −0.05 (4× margin from the −0.20 divergence cliff) was locked.
 
 ---
 
@@ -152,7 +167,64 @@ Packaged `PAC_TDCA_Integration`, `routing_mode="reinforce"` vs `routing_mode="no
 | Mean Δ (reinforce − baseline) | **+7.05** |
 | `max_flux_violation` | **1.00e-12** |
 
-### 3.3 TDCA as a falsified baseline
+### 3.3 Hyperparameter sweep and 95% CI gate (`record_012`, `record_013`)
+
+The ~9% capture in v0.1.0 was a **hyperparameter artifact**, not a mechanism
+limit. A controlled 5-seed × 1,000-step grid over the packaged class
+(`conservation_mode="flux"`, `routing_mode="reinforce"`), decay ∈ {0.9, 0.99} and
+`reinforce_lr` ∈ {−0.01, −0.05, −0.10, −0.20} (`record_012`), gives:
+
+| `reinforce_lr` | `decay` | Δ vs router-off | % of oracle ref | wins | max_flux |
+|---:|---:|---:|---:|---:|---|
+| −0.01 | 0.90 | +0.5968 | 0.76% | 5/5 | 1.00e-12 |
+| −0.05 | 0.90 | +3.0017 | 3.83% | 5/5 | 1.00e-12 |
+| −0.10 | 0.90 | +6.0776 | 7.75% | 5/5 | 1.00e-12 |
+| −0.20 | 0.90 | +12.5671 | 16.03% | 5/5 | 1.00e-12 |
+| −0.01 | 0.99 | +7.0505 | 8.99% | 5/5 | 1.00e-12 |
+| **−0.05** | **0.99** | **+33.7994** | **43.11%** | **5/5** | 1.00e-12 |
+| −0.10 | 0.99 | +34.7977 | 44.39% | 5/5 | 1.00e-12 |
+| −0.20 | 0.99 | −17.7424 | −22.63% | 1/5 | 1.00e-12 |
+
+The −0.01 / 0.99 row reproduces v0.1.0's +7.05 exactly. `lr=−0.20, decay=0.99`
+**diverges** (1/5 wins, Δ −17.74), defining a stability cliff; the instability is
+the *product* of a large step and a long baseline (at decay 0.90, −0.20 is still
++16.03%). Flux stays 1e-12 in every row — the invariant is projection-enforced and
+is **not** a proxy for router health.
+
+**Statistical gate (`record_013`).** Per-seed paired deltas (5 seeds, df = 4):
+
+| Quantity | mean | std | 95% CI (t, df=4) |
+|---|---:|---:|---|
+| Δ(−0.05) | +33.7994 | 10.1309 | [+21.2203, +46.3786] |
+| Δ(−0.10) | +34.7977 | 13.2211 | [+18.3816, +51.2139] |
+| Δ(−0.10) − Δ(−0.05) | +0.9983 | 6.9155 | **[−7.5885, +9.5851]** |
+
+The paired-difference CI includes 0 and the individual CIs overlap, so −0.10 is
+**not** significantly better. Per the pre-registered rule, **−0.05 was locked**
+(smaller step, 4× margin from the −0.20 cliff). Adopting −0.10 would be
+unsupported by 5 seeds.
+
+### 3.4 Packaged v0.2.0 verification (`record_013`)
+
+Installed `0.2.0` wheel, default `reinforce_lr=−0.05`, router on vs. off,
+5 seeds × 1,000 steps:
+
+| Metric | Value |
+|---|---|
+| Paired seeds won | **5/5** |
+| Mean Δ (reinforce − off) | **+33.7994** |
+| % of Seed-42 oracle reference | **43.11%** |
+| `max_flux_violation` | **1.00e-12** |
+| pytest (installed wheel) | **13 passed** |
+| `twine check dist/*` | **PASSED** |
+| build warnings | **0** |
+
+A legacy-mode sanity check (`conservation_mode="legacy"`,
+`enforce_projection=False`) confirms raw violation stays large
+(6.37 → 8.22 over 50 steps), i.e. the state is **not** silently projected
+(`record_013`) — the record\_004/record\_005 failure mode is not reintroduced.
+
+### 3.5 TDCA as a falsified baseline
 
 TDCA (`routing_mode="tdca"`, `credit_lr=0.01`) is retained for reproducibility but is
 **not** the default. It wins only **2/5** against no-routing and **0/5** against REINFORCE
@@ -172,11 +244,11 @@ pip install conserved-field-agent==0.1.0
 ```
 
 - Default configuration is `conservation_mode="flux"`, `routing_mode="reinforce"`,
-  `reinforce_lr=-0.01` (`record_011` §0, §5.1).
+  `reinforce_lr=-0.05`, `reinforce_reward_decay=0.99` (`record_013`).
 - End-to-end demonstration: `demo/cfa_demo.ipynb` — verifies the flux invariant
   (`max flux violation = 1.00e-12`, column sums = 1), shows REINFORCE on vs. off
   (Δ = +2.68 on the demo task), and runs the legacy TDCA router as an ablation
-  (`record_011` §5.2).
+  (`record_011` §5.2; rerun in `record_013`).
 - Package validation: `pytest tests/` → 12/12 passed; `twine check dist/*` → PASSED
   (`record_011` §5.3).
 - Release: PyPI https://pypi.org/project/conserved-field-agent/0.1.0/ · tag `v0.1.0`
@@ -204,4 +276,5 @@ pip install conserved-field-agent==0.1.0
 | Flux invariant + oracle leverage + 5-seed ablation | `record_010` |
 | TDCA superseded | `record_009` |
 | Packaged verification, release | `record_011` |
+| Oracle-gap sweep; v0.2.0 default selection | `record_012`, `record_013` |
 | Retraction of `3.92e-4` / `10⁴×` | `paper/results.json`, `.runs/manifest.json`, `05_paper/claim_audit.md` |

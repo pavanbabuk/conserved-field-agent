@@ -12,7 +12,7 @@ import pytest
 def test_import():
     """Test that main package imports work."""
     import conserved_field_agent as cfa
-    assert cfa.__version__ == "0.1.0"
+    assert cfa.__version__ == "0.2.0"
 
 
 def test_pac_config():
@@ -24,7 +24,7 @@ def test_pac_config():
     # Verified default router / conservation law
     assert cfg.conservation_mode == "flux"
     assert cfg.routing_mode == "reinforce"
-    assert cfg.reinforce_lr == -0.01
+    assert cfg.reinforce_lr == -0.05
 
 
 def test_pac_integration_step():
@@ -103,6 +103,30 @@ def test_reinforce_router_inactive_without_reward():
     dL = np.max(np.abs(agent.pac_bus.routing_logits - L0))
     assert dL == 0.0, "router updated despite no reward"
     assert agent.pac_bus.flux_violation() < 1e-12
+
+
+def test_legacy_unprojected_raw_violation():
+    """legacy + enforce_projection=False must keep raw violation large (~5), not ~0.
+
+    Regression guard: in legacy mode with projection off, the state must NOT be
+    silently clamped to the conservation manifold (that was the record_004/
+    record_005 failure mode: projection erases learning).
+    """
+    from conserved_field_agent import PACConfig, PAC_TDCA_Integration
+
+    cfg = PACConfig(n_modules=4, module_dim=64,
+                    conservation_mode="legacy", enforce_projection=False,
+                    routing_mode="none")
+    np.random.seed(42)
+    agent = PAC_TDCA_Integration(cfg)
+    raws = []
+    for _ in range(50):
+        inputs = [np.random.randn(cfg.module_dim) * 1.0 for _ in range(cfg.n_modules)]
+        agent.step(inputs, None)
+        raws.append(agent.pac_bus.raw_violation())
+    final_raw = raws[-1]
+    assert final_raw > 1.0, f"raw violation {final_raw} looks silently projected"
+    assert np.isfinite(final_raw)
 
 
 @pytest.mark.parametrize("routing_mode,conservation_mode", [

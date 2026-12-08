@@ -27,7 +27,7 @@ class PACConfig:
     credit_lr: float = 0.01         # Legacy TDCA credit learning rate for routing weight updates
     conservation_mode: str = "flux"  # "flux" (column-stochastic routing, default) or "legacy" (potential=actualization)
     routing_mode: str = "reinforce"  # "reinforce" (default, verified) or "tdca" (legacy/ablation)
-    reinforce_lr: float = -0.01      # REINFORCE logit learning rate (negative sign verified in record_010)
+    reinforce_lr: float = -0.05      # REINFORCE logit learning rate (v0.2.0; locked by CI gate in record_013)
     reinforce_reward_decay: float = 0.99  # EMA decay for baseline-subtracted REINFORCE reward
 
 
@@ -536,7 +536,7 @@ class PAC_TDCA_Integration:
                 decay = getattr(self.config, "reinforce_reward_decay", 0.99)
                 self.reward_ema = decay * self.reward_ema + (1.0 - decay) * step_reward
                 credit = step_reward - self.reward_ema
-                lr = getattr(self.config, "reinforce_lr", -0.01)
+                lr = getattr(self.config, "reinforce_lr", -0.05)
 
                 logits = self._routing_logits()
                 # [dst=0, src=j, dim] += lr * credit * |module_states[0][dim]|

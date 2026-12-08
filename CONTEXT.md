@@ -1,6 +1,6 @@
 # CONTEXT.md — Conserved-Field Agent (CFA) · ICM Catalog
 
-**Project:** conserved-field-agent · **Version:** v0.1.0 (released) · **Updated:** 2026-12-07
+**Project:** conserved-field-agent · **Version:** v0.2.0 (release-ready; v0.1.0 live) · **Updated:** 2026-12-07
 **Repo:** https://github.com/pavanbabuk/conserved-field-agent
 
 This is the index of record (ICM = **I**ndex of **C**anonical **M**aterials) for the
@@ -13,12 +13,13 @@ are authoritative, and which manuscript to cite.
 
 | Artifact | Location | Status |
 |---|---|---|
-| PyPI package | `conserved-field-agent==0.1.0` · https://pypi.org/project/conserved-field-agent/0.1.0/ | ✅ live |
+| PyPI package (current) | `conserved-field-agent==0.1.0` · https://pypi.org/project/conserved-field-agent/0.1.0/ | ✅ live |
+| v0.2.0 (local) | `reinforce_lr=-0.05`; built + verified, tag `v0.2.0`, **not yet uploaded** | 🟡 ready |
 | GitHub tag | `v0.1.0` · https://github.com/pavanbabuk/conserved-field-agent/releases/tag/v0.1.0 | ✅ live |
 | Install | `pip install conserved-field-agent==0.1.0` | ✅ |
 
-**Verified defaults:** `conservation_mode="flux"`, `routing_mode="reinforce"`,
-`reinforce_lr=-0.01`.
+**Verified defaults (v0.2.0):** `conservation_mode="flux"`, `routing_mode="reinforce"`,
+`reinforce_lr=-0.05`, `reinforce_reward_decay=0.99` (v0.1.0 shipped `-0.01`).
 
 **Release gate evidence** (`04_validation/records/record_011.md`): pytest 12/12,
 packaged 5-seed verification 5/5 wins (mean Δ +7.05), `max_flux_violation` 1.00e-12,
@@ -44,7 +45,8 @@ source for its claim; nothing in the manuscript is asserted without a citation t
 | `record_009.md` | 1000-step 3-way ablation (axis-fix partial) | `SUPERSEDED_BY_RECORD_010` |
 | `record_010.md` | Oracle leverage +78.3989; 5-seed ablation; REINFORCE 4/5 vs no-routing, 0/5 vs TDCA | `PASS_LEVERAGE_EXISTS / FLUX_CONSERVATION_WORKS_TDCA_REPLACE` |
 | `record_011.md` | Packaged promotion, pytest/build/twine, release | `RELEASED_v0.1.0` |
-| `record_012.md` | Oracle-gap hyperparameter sweep; best stable `lr=-0.10`, `decay=0.99` → 44.39% of ceiling (defaults unchanged) | `HYPERPARAMETER_SWEEP_BEST_LR_0.1_DECAY_0.99` |
+| `record_012.md` | Oracle-gap hyperparameter sweep; `-0.05` and `-0.10` both ~43-44% of ceiling | `HYPERPARAMETER_SWEEP_BEST_LR_0.1_DECAY_0.99` |
+| `record_013.md` | 95% CI gate (locked `-0.05`), v0.2.0 promotion + packaged verification (5/5, +33.80, 43.11%) | `READY_FOR_RELEASE_v0.2.0` |
 
 > Note: `record_001.md` was reconstructed on 2026-12-07 from the machine-readable
 > sources (`paper/results.json` → `breakthrough_run`, `invalidated`,
@@ -74,8 +76,11 @@ cd 05_paper && tectonic cfa_v2.tex     # or: pdflatex cfa_v2.tex && pdflatex cfa
 
 - ✅ **Verified:** column-stochastic routing flux `max_j |Σ_i W[j,i] − 1| < 1e-12`
   maintained every step (`record_010`, `record_011`).
-- ✅ **Verified:** baseline-subtracted REINFORCE router (`η = −0.01`) beats no-routing
-  4/5 (ablation) and 5/5 (packaged, Δ +7.05) (`record_010`, `record_011`).
+- ✅ **Verified:** baseline-subtracted REINFORCE router (v0.2.0 `η = −0.05`) beats
+  no-routing 5/5 packaged with Δ **+33.80** (43.11% of the Seed-42 oracle
+  reference) (`record_010`, `record_011`, `record_012`, `record_013`).
+- ℹ️ **Oracle reference:** +78.40 = best of 50 random routing matrices on Seed 42
+  over `W_init` — a single-seed random-search reference, not a backprop bound.
 - ❌ **Retracted:** Kaggle T4 PAC `3.92e-4` / reward `0.999` / success `1.0` — wrong
   metric; raw violation was 632.12 (`record_001`).
 - ❌ **Unverified:** `10,000×` energy efficiency — no measuring record (`record_001`,

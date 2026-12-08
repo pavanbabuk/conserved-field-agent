@@ -25,6 +25,7 @@ The **Conserved-Field Agent (CFA)** replaces the transformer paradigm (autoregre
 - ❌ No autoregressive token generation
 - ✅ Equilibrium Propagation (2 forward passes)
 - ✅ Internal flux conservation (column-stochastic routing, violation < 1e-12)
+  — an **enforced** projection invariant, not a learned one (`record_003`, `record_005`)
 - ✅ Sparse latent reasoning (~5% active)
 - ✅ Hebbian one-shot learning
 - ✅ Active Inference (Expected Free Energy minimization)
@@ -125,8 +126,14 @@ osc.update_frequencies(grad, lr=0.01)
   This invariant is enforced every step to `flux_violation() < 1e-12`.
 - **REINFORCE Credit Routing (default)**: baseline-subtracted REINFORCE updates
   the routing **logits** in `[dst, src, dim]` space before the column-softmax
-  projection. Verified in `04_validation/records/record_010.md` to beat both
-  no-routing and legacy TDCA routing across paired seeds.
+  projection (`reinforce_lr=-0.05`, `reinforce_reward_decay=0.99` as of
+  **v0.2.0**). Verified in `record_010`/`record_011`/`record_013` to beat
+  no-routing on 5/5 paired seeds; the shipped default gains **+33.80** cumulative
+  reward (43.1% of the Seed-42 random-search oracle reference).
+- **Oracle reference**: the "oracle ceiling" (+78.40) is the **best of 50 random
+  column-stochastic routing matrices evaluated on Seed 42**, measured as the gap
+  over `W_init` (`record_010` §1). It is a *single-seed random-search reference*,
+  not a backprop upper bound or a per-seed attainable target.
 - **PACTree**: Delta-only persistent storage (12.5× memory savings)
 - **Legacy**: TDCA-net credit assignment (trained via PGT) is retained behind
   `routing_mode="tdca"` for ablation and reproducibility; it is **not** the

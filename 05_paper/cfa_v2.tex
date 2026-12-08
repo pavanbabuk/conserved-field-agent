@@ -14,7 +14,7 @@
 \usepackage{graphicx}
 \usepackage{hyperref}
 \usepackage{microtype}
-\setlength{\emergencystretch}{3em}
+\setlength{\emergencystretch}{2em}
 \sloppy
 \usepackage{enumitem}
 \usepackage{xcolor}
@@ -31,7 +31,7 @@
 \title{Conservation as an Enforced Invariant and a Verified Credit Router\\
 \large Falsification-Driven Results from the Conserved-Field Agent Programme}
 \author{Pavan Kottu}
-\date{v0.1.0 --- December 2026}
+\date{v0.2.0 --- December 2026}
 
 \begin{document}
 \maketitle
@@ -42,14 +42,14 @@ programme. Two claims central to earlier drafts did not survive: that PAC
 conservation ($\sum_i \text{potential}_i = \sum_i \text{actualization}_i$) is
 \emph{learned} by a credit signal, and that TDCA is the working L2 router. Both
 are contradicted by our own validation records. What does survive, and is
-verified as of v0.1.0, is narrower and more useful. First, a \emph{conservation
+verified as of v0.2.0, is narrower and more useful. First, a \emph{conservation
 law that is structurally enforced rather than learned}: column-stochastic routing
 flux, $\max_j |\sum_i W_{j,i} - 1| < 10^{-12}$, maintained every step while a
 router learns on top of it. Second, a \emph{baseline-subtracted REINFORCE router}
 that captures part of the routing leverage available in the task, beating
 no-routing on 4/5 paired seeds in the ablation and 5/5 in the packaged
 verification. The architecture is released as
-\texttt{pip install conserved-field-agent==0.1.0}. Every quantitative claim
+\texttt{pip install conserved-field-agent==0.2.0}. Every quantitative claim
 below cites a specific validation record; nothing is extrapolated to GPU or
 hardware.
 \end{abstract}
@@ -190,10 +190,10 @@ baseline:
 \begin{equation}
 \text{credit} = r_t - \bar r_t, \qquad
 \text{logits}[0,j,d] \mathrel{+}= \eta\,\text{credit}\,\lvert s_0[d]\rvert,
-\qquad \eta = -0.01,
+\qquad \eta = -0.05,
 \end{equation}
 where $\bar r_t$ is an EMA (decay 0.99) of the task reward and $s_0$ is the first
-module's state. The sign $\eta = -0.01$ was selected empirically: on seed 42, 200
+module's state. The default step is $\eta=-0.05$ (v0.2.0; see Section~\ref{sec:sweep}); the sign was selected empirically: on seed 42, 200
 steps, $+\eta$ gave cumulative $-322.4276$ versus $-\eta$ at $-320.2655$ against
 No-TDCA at $-321.2731$, so $-\eta$ is the improving sign (record\_010, \S2). Every
 logit update is followed by \texttt{project\_routing\_weights\_flux()}, so the
@@ -243,9 +243,14 @@ B $>$ C (TDCA beats REINFORCE)        & 0/5 \\
 \noindent\texttt{max\_flux\_violation} $= 10^{-12}$ (\texttt{1e-12}) for all
 conditions (record\_010, \S4). The routing weights carry large task leverage: an
 oracle sweep of 50 random column-stochastic matrices found a best-versus-initial
-reward gap of $+78.3989$ (record\_010, \S1). This gap is an upper bound on
-\emph{available} leverage in one task, not a performance result; realised router
-gain is the packaged $\Delta$ below.
+reward gap of $+78.3989$ (record\_010, \S1).
+
+\paragraph{Definition --- ``oracle ceiling''.} The $+78.3989$ figure is the
+\emph{best of 50 random column-stochastic routing matrices evaluated on Seed 42
+only}, measured as the gap over the initial weights $W_{\text{init}}$. It is a
+\textbf{single-seed random-search reference}, not a backprop upper bound and not a
+per-seed attainable target. ``\% of ceiling'' means
+$\Delta_{\text{vs off}} / 78.3989$.
 
 \subsection{Packaged verification}
 
@@ -268,6 +273,73 @@ Mean $\Delta$ (reinforce $-$ baseline) & $\mathbf{+7.05}$ \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{Hyperparameter sweep and 95\% CI gate}\label{sec:sweep}
+
+The $\sim$9\% capture in v0.1.0 was a hyperparameter artifact, not a mechanism
+limit. A controlled 5-seed $\times$ 1000-step grid over the packaged class
+(\texttt{conservation\_mode="flux"}, \texttt{routing\_mode="reinforce"}),
+decay $\in\{0.9,0.99\}$ and \texttt{reinforce\_lr} $\in\{-0.01,-0.05,-0.10,-0.20\}$
+(record\_012), gives Table~\ref{tab:r012}.
+
+\begin{table}[t]
+\centering
+\caption{Hyperparameter sweep, 5 seeds $\times$ 1000 steps, decay=0.99 rows and
+the decay=0.9 contrast (record\_012). $\Delta$ is against router-off. The
+$-0.01$ row reproduces v0.1.0's $+7.05$; $lr=-0.20$ diverges.}
+\label{tab:r012}
+\begin{tabular}{rrrcr}
+\toprule
+\texttt{reinforce\_lr} & decay & $\Delta$ vs off & \% of oracle ref & wins \\
+\midrule
+$-0.01$ & 0.90 & $+0.5968$  & 0.76\%  & 5/5 \\
+$-0.05$ & 0.90 & $+3.0017$  & 3.83\%  & 5/5 \\
+$-0.10$ & 0.90 & $+6.0776$  & 7.75\%  & 5/5 \\
+$-0.20$ & 0.90 & $+12.5671$ & 16.03\% & 5/5 \\
+$-0.01$ & 0.99 & $+7.0505$  & 8.99\%  & 5/5 \\
+$\mathbf{-0.05}$ & \textbf{0.99} & $\mathbf{+33.7994}$ & \textbf{43.11\%} & \textbf{5/5} \\
+$-0.10$ & 0.99 & $+34.7977$ & 44.39\% & 5/5 \\
+$-0.20$ & 0.99 & $-17.7424$ & $-22.63\%$ & 1/5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\texttt{max\_flux\_violation} $=1.00\times10^{-12}$ in every row; the
+invariant is projection-enforced and is \emph{not} a proxy for router health
+($lr=-0.20$/decay 0.99 diverges while flux stays at $10^{-12}$).
+
+\paragraph{Statistical gate (record\_013).} Per-seed paired deltas (5 seeds,
+df $=4$) are in Table~\ref{tab:ci}. The paired-difference CI includes 0 and the
+individual CIs overlap, so $-0.10$ is \emph{not} significantly better than
+$-0.05$. Per the pre-registered rule, \textbf{$-0.05$ was locked} (smaller step,
+$4\times$ margin from the $-0.20$ cliff).
+
+\begin{table}[t]
+\centering
+\caption{95\% CI on per-seed paired deltas (record\_013; t, df$=4$).}
+\label{tab:ci}
+\begin{tabular}{lccc}
+\toprule
+Quantity & mean & std & 95\% CI \\
+\midrule
+$\Delta(-0.05)$                 & $+33.7994$ & 10.1309 & $[+21.2203,\,+46.3786]$ \\
+$\Delta(-0.10)$                 & $+34.7977$ & 13.2211 & $[+18.3816,\,+51.2139]$ \\
+$\Delta(-0.10)-\Delta(-0.05)$   & $+0.9983$  & 6.9155  & $\mathbf{[-7.5885,\,+9.5851]}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Packaged v0.2.0 verification (record\_013).} Installed
+\texttt{0.2.0} wheel, default \texttt{reinforce\_lr}$=-0.05$, router on vs.\ off,
+5 seeds $\times$ 1000 steps: \textbf{5/5} paired wins, mean
+$\Delta=\mathbf{+33.7994}$ ($\mathbf{43.11\%}$ of the Seed-42 reference),
+\texttt{max\_flux\_violation}$=\mathbf{1.00\times10^{-12}}$; pytest
+\textbf{13 passed}; \texttt{twine check} \textbf{PASSED}; build warnings
+\textbf{0}. A legacy-mode sanity check
+(\texttt{conservation\_mode="legacy"}, \texttt{enforce\_projection=False})
+confirms raw violation stays large ($6.37\to8.22$ over 50 steps), i.e.
+not silently projected --- the record\_004/record\_005 failure mode is not
+reintroduced.
 
 \subsection{TDCA as a falsified baseline}
 
@@ -324,7 +396,9 @@ All quantitative claims derive from the validation record library
 \texttt{record\_005} (projection erases learning),
 \texttt{record\_009} (TDCA superseded),
 \texttt{record\_010} (flux invariant + ablation),
-\texttt{record\_011} (packaged verification, release).
+\texttt{record\_011} (packaged verification, release),
+\texttt{record\_012} (oracle-gap sweep),
+\texttt{record\_013} (v0.2.0 CI gate, packaged verification).
 The line-by-line audit of earlier drafts is in
 \texttt{05\_paper/claim\_audit.md}.
 
@@ -343,7 +417,7 @@ PyPI: \url{https://pypi.org/project/conserved-field-agent/0.1.0/}; GitHub:
 
 \bibitem{records}
 P.~Kottu. Conserved-Field Agent validation record library,
-\texttt{04\_validation/records/record\_001.md}--\texttt{record\_011.md}, 2026.
+\texttt{04\_validation/records/} \texttt{record\_001.md}--\texttt{record\_013.md}, 2026.
 
 \bibitem{audit}
 P.~Kottu. Claim audit of earlier CFA drafts against verified validation records,
