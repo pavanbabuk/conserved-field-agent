@@ -1,11 +1,12 @@
 # Record 011 — Package Promotion: REINFORCE Router as Default + Release Verification
 
-**Status:** `APPROVED_FOR_RELEASE_v0.1.0`
+**Status:** `RELEASED_v0.1.0`
 **Date:** 2026-12-07
 **Canonical code:** `conserved_field_agent/pac_tdca.py`
 **Supersedes:** record_009 (status `SUPERSEDED_BY_RECORD_010`), record_010
 
-PyPI upload: **HELD** — release tag created locally; upload deferred to maintainer.
+**PyPI:** https://pypi.org/project/conserved-field-agent/0.1.0/
+**GitHub tag:** `v0.1.0`
 
 ---
 
@@ -129,8 +130,7 @@ dist/conserved_field_agent-0.1.0.tar.gz             34,115 bytes
 | README accuracy | no TDCA-default claims | ✅ updated |
 | record_009 closed | superseded header | ✅ |
 
-**Status: READY_FOR_RELEASE_REVIEW.** PyPI upload remains **HELD** until human
-review of this record.
+**Status: RELEASED_v0.1.0.** Published 2026-12-07 — https://pypi.org/project/conserved-field-agent/0.1.0/
 
 ---
 
@@ -172,9 +172,10 @@ Checking dist/conserved_field_agent-0.1.0.tar.gz: PASSED
 ```
 
 ### 5.4 Release state
-- Status: **`APPROVED_FOR_RELEASE_v0.1.0`**
-- Annotated git tag **`v0.1.0`** created locally (not pushed).
-- PyPI upload **HELD**. Commands for the maintainer to run manually:
+- Status: **`RELEASED_v0.1.0`**
+- Published to PyPI: https://pypi.org/project/conserved-field-agent/0.1.0/
+- Annotated tag **`v0.1.0`** pushed to GitHub.
+- Commands originally run by the maintainer:
 
 ```bash
 git push origin main
