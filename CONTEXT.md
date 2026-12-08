@@ -1,6 +1,6 @@
 # CONTEXT.md — Conserved-Field Agent (CFA) · ICM Catalog
 
-**Project:** conserved-field-agent · **Version:** v0.2.0 (release-ready; v0.1.0 live) · **Updated:** 2026-12-07
+**Project:** conserved-field-agent · **Version:** v0.2.0 (released) · **Updated:** 2026-12-07
 **Repo:** https://github.com/pavanbabuk/conserved-field-agent
 
 This is the index of record (ICM = **I**ndex of **C**anonical **M**aterials) for the
@@ -13,10 +13,11 @@ are authoritative, and which manuscript to cite.
 
 | Artifact | Location | Status |
 |---|---|---|
-| PyPI package (current) | `conserved-field-agent==0.1.0` · https://pypi.org/project/conserved-field-agent/0.1.0/ | ✅ live |
-| v0.2.0 (local) | `reinforce_lr=-0.05`; built + verified, tag `v0.2.0`, **not yet uploaded** | 🟡 ready |
-| GitHub tag | `v0.1.0` · https://github.com/pavanbabuk/conserved-field-agent/releases/tag/v0.1.0 | ✅ live |
-| Install | `pip install conserved-field-agent==0.1.0` | ✅ |
+| PyPI package (current) | `conserved-field-agent==0.2.0` · https://pypi.org/project/conserved-field-agent/0.2.0/ | ✅ **RELEASED** |
+| PyPI previous | `conserved-field-agent==0.1.0` · https://pypi.org/project/conserved-field-agent/0.1.0/ | ✅ live |
+| GitHub tag (current) | `v0.2.0` · https://github.com/pavanbabuk/conserved-field-agent/releases/tag/v0.2.0 | ✅ **RELEASED** |
+| GitHub tag (previous) | `v0.1.0` · https://github.com/pavanbabuk/conserved-field-agent/releases/tag/v0.1.0 | ✅ live |
+| Install | `pip install conserved-field-agent==0.2.0` | ✅ |
 
 **Verified defaults (v0.2.0):** `conservation_mode="flux"`, `routing_mode="reinforce"`,
 `reinforce_lr=-0.05`, `reinforce_reward_decay=0.99` (v0.1.0 shipped `-0.01`).
@@ -46,7 +47,7 @@ source for its claim; nothing in the manuscript is asserted without a citation t
 | `record_010.md` | Oracle leverage +78.3989; 5-seed ablation; REINFORCE 4/5 vs no-routing, 0/5 vs TDCA | `PASS_LEVERAGE_EXISTS / FLUX_CONSERVATION_WORKS_TDCA_REPLACE` |
 | `record_011.md` | Packaged promotion, pytest/build/twine, release | `RELEASED_v0.1.0` |
 | `record_012.md` | Oracle-gap hyperparameter sweep; `-0.05` and `-0.10` both ~43-44% of ceiling | `HYPERPARAMETER_SWEEP_BEST_LR_0.1_DECAY_0.99` |
-| `record_013.md` | 95% CI gate (locked `-0.05`), v0.2.0 promotion + packaged verification (5/5, +33.80, 43.11%) | `READY_FOR_RELEASE_v0.2.0` |
+| `record_013.md` | 95% CI gate (locked `-0.05`), v0.2.0 promotion + packaged verification (5/5, +33.80, 43.11%) | `RELEASED_v0.2.0` |
 
 > Note: `record_001.md` was reconstructed on 2026-12-07 from the machine-readable
 > sources (`paper/results.json` → `breakthrough_run`, `invalidated`,

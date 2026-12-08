@@ -1,7 +1,7 @@
 ---
 id: record_013
 type: validation_record
-status: READY_FOR_RELEASE_v0.2.0
+status: RELEASED_v0.2.0
 date: 2026-12-07
 supersedes: record_012 (selection adopted into defaults)
 canonical_code: conserved_field_agent/pac_tdca.py
@@ -10,7 +10,7 @@ script: 04_validation/stats_gate_013.py
 
 # Record 013: v0.2.0 — Statistical Gate, Default Promotion, Packaged Verification
 
-**Status:** `READY_FOR_RELEASE_v0.2.0`
+**Status:** `RELEASED_v0.2.0`
 **Date:** 2026-12-07 · **Package:** `conserved-field-agent==0.2.0`
 **Change:** `PACConfig.reinforce_lr` default `-0.01` → **`-0.05`**
 (`reinforce_reward_decay` stays `0.99`).
@@ -126,7 +126,11 @@ oracle definition, packaged verification):
 - `tests/test_package.py`: version assertion → 0.2.0, `reinforce_lr` → -0.05, plus
   a new legacy-unprojected raw-violation regression test (13 tests total).
 - README, demo notebook, `draft_v2.md`, `cfa_v2.tex`(+PDF), CONTEXT.md updated.
-- Nothing uploaded to PyPI; tag `v0.2.0` created locally only.
+**Released:**
+- PyPI: https://pypi.org/project/conserved-field-agent/0.2.0/
+- GitHub tag: `v0.2.0` (https://github.com/pavanbabuk/conserved-field-agent/releases/tag/v0.2.0)
+- Verified live: `info.version = 0.2.0`, releases `['0.1.0', '0.2.0']`, both
+  `conserved_field_agent-0.2.0-py3-none-any.whl` and `.tar.gz` present.
 
 ## 9. Unedited stdout
 
