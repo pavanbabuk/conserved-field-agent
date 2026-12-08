@@ -1,7 +1,7 @@
 ---
 id: record_017
 type: validation_record
-status: PACKAGING_FIX_VERIFIED_v0.3.0
+status: PACKAGING_FIX_VERIFIED_v0.3.0_RELEASED
 date: 2026-12-08
 supersedes: none
 canonical_code: conserved_field_agent/full_cfa.py
@@ -10,7 +10,7 @@ package_version: 0.3.0
 
 # Record 017: v0.3.0 release verification found a broken installed wheel (fixed)
 
-**Status:** `PACKAGING_FIX_VERIFIED_v0.3.0`
+**Status:** `PACKAGING_FIX_VERIFIED_v0.3.0_RELEASED`
 **Date:** 2026-12-08 · **Package:** `0.3.0`
 
 ---
@@ -83,3 +83,17 @@ The release gate now requires the suite to pass **against the installed wheel
 from a neutral working directory**, not just from the repo root. A repo-root
 `pytest` run is necessary but not sufficient: it can pass while the packaged
 distribution is broken.
+
+## 5. Shipped
+
+v0.3.0 was published via GitHub Actions Trusted Publishing (OIDC), run
+`48127673251`: build job and publish job both **success**. Verified live:
+
+```
+latest: 0.3.0
+releases: ['0.1.0', '0.2.0', '0.3.0']
+0.3.0 files: ['conserved_field_agent-0.3.0-py3-none-any.whl',
+              'conserved_field_agent-0.3.0.tar.gz']
+```
+
+https://pypi.org/project/conserved-field-agent/0.3.0/
