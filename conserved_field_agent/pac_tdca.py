@@ -9,7 +9,8 @@ error signals without backprop by training credit network on same substrate.
 import numpy as np
 import torch
 import torch.nn as nn
-from typing import Tuple, Dict, List, Optional
+from typing import Tuple, Dict, List, Optional, Union
+from pathlib import Path
 from dataclasses import dataclass
 import hashlib
 import numpy as np
@@ -29,6 +30,7 @@ class PACConfig:
     routing_mode: str = "reinforce"  # "reinforce" (default, verified) or "tdca" (legacy/ablation)
     reinforce_lr: float = -0.05      # REINFORCE logit learning rate (v0.2.0; locked by CI gate in record_013)
     reinforce_reward_decay: float = 0.99  # EMA decay for baseline-subtracted REINFORCE reward
+    seed: Optional[int] = None       # Per-instance RNG seed for reproducible init/trajectories
 
 
 class PACTreeNode:
@@ -86,13 +88,21 @@ class PACConservationBus:
         self.config = config
         self.n_modules = config.n_modules
         self.module_dim = config.module_dim
-        
+
+        # Per-instance RNG (never touches the global numpy RNG).
+        # seed=None -> OS entropy, preserving prior nondeterministic behaviour.
+        self._rng = np.random.default_rng(config.seed)
+
         # Potential and actualization buffers per module
         self.potential = np.zeros((config.n_modules, config.module_dim))
         self.actualization = np.zeros((config.n_modules, config.module_dim))
         
         # Inter-module routing weights (learned via SEC)
-        self.routing_weights = np.random.randn(config.n_modules, config.n_modules, config.module_dim) * 0.1
+        self.routing_weights = (
+            self._rng.standard_normal(
+                (config.n_modules, config.n_modules, config.module_dim)
+            ) * 0.1
+        )
         
         # PAC residual history for monitoring
         self.residual_history = []
@@ -468,6 +478,14 @@ class PAC_TDCA_Integration:
 
         # REINFORCE baseline state (EMA of task reward)
         self.reward_ema = 0.0
+        # Deterministic per-instance torch RNG (legacy TDCA path randomness)
+        self._torch_gen = torch.Generator()
+        if config.seed is not None:
+            self._torch_gen.manual_seed(int(config.seed))
+        else:
+            self._torch_gen.seed()
+        # Monotonic step counter (checkpointed for exact continuation)
+        self.step_count = 0
         # Previous task reward (used as the step reward for credit updates)
         self._last_task_reward = None
         # Ensure logit-space routing exists for flux mode
@@ -492,7 +510,9 @@ class PAC_TDCA_Integration:
         """
         n_modules = self.config.n_modules
         module_dim = self.config.module_dim
-        
+
+        self.step_count += 1
+
         # 1. Compute potentials
         for i in range(n_modules):
             self.pac_bus.compute_potential(i, inputs[i])
@@ -568,9 +588,10 @@ class PAC_TDCA_Integration:
             gs = torch.tensor(self.global_state).unsqueeze(0).float()  # [1, D]
             mo = torch.tensor(self.module_states).unsqueeze(0).float()  # [1, n_modules, D]
 
-            # Dummy next state (would come from environment)
-            next_gs = gs + torch.randn_like(gs) * 0.01
-            next_mo = mo + torch.randn_like(mo) * 0.01
+            # Dummy next state (would come from environment).
+            # Uses the per-instance torch generator so seeded runs are reproducible.
+            next_gs = gs + torch.randn(gs.shape, generator=self._torch_gen, dtype=gs.dtype) * 0.01
+            next_mo = mo + torch.randn(mo.shape, generator=self._torch_gen, dtype=mo.dtype) * 0.01
 
             credits_list = self.tdca.forward(gs, mo)
             credits = [c.squeeze(0).detach().numpy() for c in credits_list]
@@ -635,6 +656,145 @@ class PAC_TDCA_Integration:
             'memory_savings': self.pactree.memory_savings(module_dim * n_modules)
         }
     
+    # ===== CHECKPOINTING (bit-exact save/load) =====
+    CHECKPOINT_FORMAT_VERSION = "1"
+
+    def save(self, path) -> "Path":
+        """Serialize full state to a .npz checkpoint for bit-exact continuation.
+
+        Contents:
+          - meta.json : format_version, PACConfig fields, RNG bit-generator state,
+                        torch generator state, REINFORCE scalar state
+          - arrays    : module_states, global_state, routing_logits,
+                        routing_weights, potential, actualization,
+                        (optional) tdca/pgt parameters
+
+        Uses only the standard library + numpy; no new dependencies.
+        """
+        import json
+        from pathlib import Path
+        from dataclasses import asdict
+
+        path = Path(path)
+        if path.suffix != ".npz":
+            path = path.with_suffix(".npz")
+
+        arrays = {
+            "module_states": np.asarray(self.module_states),
+            "global_state": np.asarray(self.global_state),
+            "routing_weights": np.asarray(self.pac_bus.routing_weights),
+            "potential": np.asarray(self.pac_bus.potential),
+            "actualization": np.asarray(self.pac_bus.actualization),
+        }
+        if hasattr(self.pac_bus, "routing_logits"):
+            arrays["routing_logits"] = np.asarray(self.pac_bus.routing_logits)
+
+        # Legacy TDCA network parameters (present but unused under routing_mode="reinforce")
+        try:
+            for i, p_tensor in enumerate(self.tdca.parameters()):
+                arrays[f"tdca_param_{i}"] = p_tensor.detach().cpu().numpy()
+        except Exception:
+            pass
+
+        meta = {
+            "format_version": self.CHECKPOINT_FORMAT_VERSION,
+            "config": asdict(self.config),
+            "reward_ema": float(self.reward_ema),
+            "step_count": int(self.step_count),
+            "np_rng_state": self.pac_bus._rng.bit_generator.state,
+            "torch_rng_state": self._torch_gen.get_state().tolist(),
+            "has_routing_logits": hasattr(self.pac_bus, "routing_logits"),
+            "n_tdca_params": sum(1 for k in arrays if k.startswith("tdca_param_")),
+        }
+
+        # Store JSON alongside arrays: npz is a zip, so we save meta as a 0-d unicode array
+        arrays["__meta__"] = np.array(json.dumps(meta))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(path, **arrays)
+        return path
+
+    @classmethod
+    def load(cls, path) -> "PAC_TDCA_Integration":
+        """Reconstruct an agent from a checkpoint written by :meth:`save`.
+
+        Raises ValueError on missing/corrupt/incompatible checkpoints.
+        """
+        import json
+        from pathlib import Path
+
+        path = Path(path)
+        if not path.exists():
+            raise ValueError(f"Checkpoint not found: {path}")
+
+        try:
+            with np.load(path, allow_pickle=False) as data:
+                if "__meta__" not in data:
+                    raise ValueError(
+                        f"Checkpoint {path} is missing required key '__meta__' "
+                        "(not a CFA checkpoint, or corrupted)"
+                    )
+                raw = data["__meta__"]
+                meta = json.loads(str(raw.item()) if raw.shape == () else str(raw[0]))
+                arrays = {k: data[k].copy() for k in data.files if k != "__meta__"}
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError(f"Failed to read checkpoint {path}: {exc}") from exc
+
+        fmt = meta.get("format_version")
+        if fmt != cls.CHECKPOINT_FORMAT_VERSION:
+            raise ValueError(
+                f"Unsupported checkpoint format_version={fmt!r}; "
+                f"this build supports {cls.CHECKPOINT_FORMAT_VERSION!r}"
+            )
+        required = ("config", "np_rng_state", "module_states", "routing_weights")
+        missing = [k for k in required if k not in meta and k not in arrays]
+        if missing:
+            raise ValueError(f"Checkpoint {path} missing required keys: {missing}")
+
+        try:
+            cfg = PACConfig(**meta["config"])
+        except Exception as exc:
+            raise ValueError(f"Checkpoint {path} has invalid config: {exc}") from exc
+
+        agent = cls(cfg)
+
+        agent.module_states = np.array(arrays["module_states"], dtype=float)
+        agent.global_state = np.array(arrays["global_state"], dtype=float)
+        agent.pac_bus.routing_weights = np.array(arrays["routing_weights"], dtype=float)
+        agent.pac_bus.potential = np.array(arrays["potential"], dtype=float)
+        agent.pac_bus.actualization = np.array(arrays["actualization"], dtype=float)
+        if "routing_logits" in arrays:
+            agent.pac_bus.routing_logits = np.array(arrays["routing_logits"], dtype=float)
+
+        agent.reward_ema = float(meta.get("reward_ema", 0.0))
+        agent.step_count = int(meta.get("step_count", 0))
+
+        # Restore RNG streams for bit-exact continuation
+        try:
+            agent.pac_bus._rng.bit_generator.state = meta["np_rng_state"]
+        except Exception as exc:
+            raise ValueError(f"Checkpoint {path} has corrupt numpy RNG state: {exc}") from exc
+        if "torch_rng_state" in meta:
+            try:
+                agent._torch_gen.set_state(torch.ByteTensor(meta["torch_rng_state"]))
+            except Exception as exc:
+                raise ValueError(f"Checkpoint {path} has corrupt torch RNG state: {exc}") from exc
+
+        # Legacy TDCA parameters
+        n_tdca = int(meta.get("n_tdca_params", 0))
+        if n_tdca:
+            try:
+                with torch.no_grad():
+                    for i, p_tensor in enumerate(agent.tdca.parameters()):
+                        key = f"tdca_param_{i}"
+                        if key in arrays:
+                            p_tensor.copy_(torch.from_numpy(arrays[key]))
+            except Exception as exc:
+                raise ValueError(f"Checkpoint {path} has corrupt TDCA parameters: {exc}") from exc
+
+        return agent
+
     def cross_model_graft(self, source_embeddings: np.ndarray) -> np.ndarray:
         """
         100% cross-model embedding graft (GAIA v2 claim)
