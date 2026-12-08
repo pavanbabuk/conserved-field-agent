@@ -1,0 +1,87 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "conserved-field-agent"
+version = "0.1.0"
+description = "Zero-backprop neural architecture with internal flux conservation and REINFORCE credit routing"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    {name = "Pavan Kottu", email = "pavanbabu1998@gmail.com"}
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.24.0",
+    "torch>=2.0.0",
+    "scipy>=1.10.0",
+]
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "ruff>=0.1.0",
+    "mypy>=1.5.0",
+    "black>=23.0.0",
+]
+docs = [
+    "mkdocs>=1.5.0",
+    "mkdocs-material>=9.0.0",
+]
+gpu = [
+    "kaggle>=1.7.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/pavanbabuk/conserved-field-agent"
+Repository = "https://github.com/pavanbabuk/conserved-field-agent"
+Issues = "https://github.com/pavanbabuk/conserved-field-agent/issues"
+
+[project.scripts]
+cfa-validate = "conserved_field_agent.cli:validate"
+cfa-benchmark = "conserved_field_agent.cli:benchmark"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["conserved_field_agent*"]
+
+[tool.setuptools.package-data]
+conserved_field_agent = ["py.typed"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+lint.select = ["E", "F", "I", "W", "UP", "B", "C4", "PTH", "SIM", "T20"]
+lint.ignore = ["S101", "S106", "B011"]
+format.quote-style = "double"
+format.indent-style = "space"
+
+[tool.mypy]
+python_version = "3.9"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+
+[tool.black]
+line-length = 100
+target-version = ["py39"]
