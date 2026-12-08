@@ -1,0 +1,362 @@
+% cfa_v2.tex — Conserved-Field Agent v0.1.0, release-aligned manuscript
+% Grounded strictly in 04_validation/records/record_001.md .. record_011.md
+% Claim audit: 05_paper/claim_audit.md
+% Build: tectonic cfa_v2.tex   (or pdflatex cfa_v2.tex twice)
+
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{microtype}
+\setlength{\emergencystretch}{3em}
+\sloppy
+\usepackage{enumitem}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  citecolor=blue,
+  pdftitle={Conservation as an Enforced Invariant and a Verified Credit Router},
+  pdfauthor={Pavan Kottu}
+}
+
+\title{Conservation as an Enforced Invariant and a Verified Credit Router\\
+\large Falsification-Driven Results from the Conserved-Field Agent Programme}
+\author{Pavan Kottu}
+\date{v0.1.0 --- December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We report what survived falsification in the Conserved-Field Agent (CFA)
+programme. Two claims central to earlier drafts did not survive: that PAC
+conservation ($\sum_i \text{potential}_i = \sum_i \text{actualization}_i$) is
+\emph{learned} by a credit signal, and that TDCA is the working L2 router. Both
+are contradicted by our own validation records. What does survive, and is
+verified as of v0.1.0, is narrower and more useful. First, a \emph{conservation
+law that is structurally enforced rather than learned}: column-stochastic routing
+flux, $\max_j |\sum_i W_{j,i} - 1| < 10^{-12}$, maintained every step while a
+router learns on top of it. Second, a \emph{baseline-subtracted REINFORCE router}
+that captures part of the routing leverage available in the task, beating
+no-routing on 4/5 paired seeds in the ablation and 5/5 in the packaged
+verification. The architecture is released as
+\texttt{pip install conserved-field-agent==0.1.0}. Every quantitative claim
+below cites a specific validation record; nothing is extrapolated to GPU or
+hardware.
+\end{abstract}
+
+\section{Introduction}
+
+This manuscript is a falsification-driven record, not a capability claim. The
+CFA programme made several strong architectural claims early. Most did not
+survive measurement. We report the failures first, because they constrain what
+the surviving architecture can honestly claim.
+
+The remainder is organised as follows. Section~\ref{sec:neg} documents two
+negative results: an equilibrium conservation law that is mathematically
+unlearnable, and a projection scheme that erases learning. Section~\ref{sec:arch}
+describes the reformulation that survived: flux conservation on the routing,
+plus a baseline-subtracted REINFORCE router. Section~\ref{sec:results} reports
+the verified empirical numbers. Section~\ref{sec:repro} covers reproducibility.
+Section~\ref{sec:notclaim} lists what we explicitly do not claim.
+
+\section{Falsification and negative results}\label{sec:neg}
+
+\subsection{The equilibrium law is unlearnable}
+
+The L2 dynamics under test were
+\begin{equation}
+\text{potential}_i(t) = \text{input}_i(t) + \sum_j W_{j,i}\,\text{actualization}_j(t-1),
+\qquad
+\text{actualization}_i(t) = \tanh\!\big(\text{potential}_i(t)\big),
+\end{equation}
+and \texttt{raw\_violation()} demanded
+$\sum_i \text{potential}_i(t) = \sum_i \tanh(\text{potential}_i(t))$.
+
+Two facts make this impossible under fresh external input at each step
+(record\_003, \S2):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Strict contraction.} $|\tanh(x)| < |x|$ for all $x \neq 0$;
+        equality holds only at the trivial zero state.
+  \item \textbf{Unbounded external injection.} Even if $W$ cancels
+        $\text{input}_i(t)$, an uncorrelated $\text{input}_i(t+1)$ arrives next
+        step, so stationary convergence is impossible without an explicit
+        projection.
+\end{enumerate}
+
+Empirically, with projection disabled, no credit rule reduced the raw violation
+(3 seeds $\times$ 50 steps; record\_002). Table~\ref{tab:r002} reports the
+result: all three conditions ``converged 0/3'', TDCA improved on only 2/3 seeds,
+and Direct EP was 7.9\% worse than Baseline.
+
+\begin{table}[t]
+\centering
+\caption{Raw PAC violation after 50 steps with projection disabled
+(record\_002; mean $\pm$ std over seeds 42, 123, 999). No condition reaches the
+conservation criterion.}
+\label{tab:r002}
+\begin{tabular}{lcc}
+\toprule
+Condition & Mean raw violation (step 50) & Converged \\
+\midrule
+A: Baseline (no credit)        & $5.17 \pm 0.22$ & 0/3 \\
+B: TDCA credit routing         & $5.10 \pm 0.31$ & 0/3 \\
+C: Direct EP penalty           & $5.58 \pm 0.81$ & 0/3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Consequence.} Further learning-rate sweeps or credit-routing
+tweaks cannot repair this equation as written (record\_003, \S2). The ``learned
+conservation'' thesis is withdrawn.
+
+\subsection{Per-step state projection erases learning}
+
+A second failure mode appears when the equilibrium law is instead \emph{enforced}
+by projection each step. The projection clamps the state to the manifold at
+machine precision before reward is computed. In a three-way ablation
+(record\_005, \S2; 50 steps $\times$ 3 seeds), No-TDCA, TDCA
+(\texttt{credit\_lr}$=0.01$) and Reward-Modulated (\texttt{credit\_lr}$=0.1$)
+all gave \emph{identical} rewards and final residual, while route-weight
+differences grew to $\approx 0.03$ by step 50 (Table~\ref{tab:r005}). Credit
+updates are real but are erased before they can affect reward.
+
+\begin{table}[t]
+\centering
+\caption{Per-step state projection erases credit-driven learning
+(record\_005; 3 seeds, 50 steps). All conditions collapse to the identical
+reward and residual although routing deltas are non-zero.}
+\label{tab:r005}
+\begin{tabular}{lccc}
+\toprule
+Condition & \texttt{credit\_lr} & Mean reward & Final PAC residual \\
+\midrule
+A: No TDCA          & 0.0  & $-0.5000$ & 0.000000 \\
+B: TDCA wired       & 0.01 & $-0.5000$ & 0.000000 \\
+C: Reward-modulated & 0.1  & $-0.5000$ & 0.000000 \\
+\midrule
+\multicolumn{2}{l}{Routing delta $\lVert rw_B - rw_A\rVert$ at step 50} & \multicolumn{2}{r}{$\approx 0.03$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Consequence.} Conservation must be enforced on the
+\emph{routing}, not on the post-nonlinearity state. This motivated the
+reformulation of Section~\ref{sec:arch}.
+
+\subsection{Retracted results}\label{sec:retract}
+
+The Kaggle T4 ``PAC residual $3.92\times10^{-4}$'' figure reported in earlier
+drafts is retracted (record\_001; \texttt{status: INVALIDATED\_RETRACTED}). It
+measured a per-module $\lVert \text{potential} - \text{actualization}\rVert$
+residual ($\sim 13.3$, frozen), not the documented global sum law. Under the
+documented law the same run diverged to a raw violation of $632.12$ with success
+rate $0$. The ``$10{,}000\times$ energy efficiency'' figure has \emph{no}
+supporting validation record and is likewise withdrawn. See
+\texttt{05\_paper/claim\_audit.md} for the full line-by-line audit.
+
+\section{Verified L2 architecture (v0.1.0)}\label{sec:arch}
+
+\subsection{Internal flux conservation}
+
+Instead of constraining the nonlinearity, the conserved quantity is \emph{routing
+flux}. Routing weights $W[i,j,d]$ in $[\text{dst},\text{src},\text{dim}]$ layout
+are column-stochastic over destinations:
+\begin{equation}
+\max_{j,d}\bigl|\textstyle\sum_i W[i,j,d] - 1\bigr| < 10^{-12}.
+\end{equation}
+They are produced by a column-softmax over destination axis $0$ of
+\emph{persistent logits} \texttt{routing\_logits}[\text{dst},\text{src},\text{dim}],
+followed by exact renormalisation. The violation holds at $1.00\times10^{-12}$ on
+every seed and every condition across the 5-seed ablation (record\_010, \S4) and
+the packaged verification (record\_011, \S2). Because the invariant lives on $W$
+rather than on \texttt{actualization}, the state itself is free to change ---
+unlike the equilibrium projection of Section~2.2.
+
+\subsection{Baseline-subtracted REINFORCE credit routing}
+
+The default router (\texttt{routing\_mode="reinforce"}) updates the logits in
+$[\text{dst},\text{src},\text{dim}]$ space with an exponential-moving-average
+baseline:
+\begin{equation}
+\text{credit} = r_t - \bar r_t, \qquad
+\text{logits}[0,j,d] \mathrel{+}= \eta\,\text{credit}\,\lvert s_0[d]\rvert,
+\qquad \eta = -0.01,
+\end{equation}
+where $\bar r_t$ is an EMA (decay 0.99) of the task reward and $s_0$ is the first
+module's state. The sign $\eta = -0.01$ was selected empirically: on seed 42, 200
+steps, $+\eta$ gave cumulative $-322.4276$ versus $-\eta$ at $-320.2655$ against
+No-TDCA at $-321.2731$, so $-\eta$ is the improving sign (record\_010, \S2). Every
+logit update is followed by \texttt{project\_routing\_weights\_flux()}, so the
+flux invariant holds unconditionally.
+
+\section{Verified empirical results}\label{sec:results}
+
+\subsection{Five-seed, 1000-step ablation}
+
+Seeds 42, 123, 999, 7, 2026; \texttt{conservation\_mode="flux"};
+1000 steps (record\_010, \S4). Table~\ref{tab:r010} reports cumulative reward and
+the final-25-step mean. Table~\ref{tab:wins} reports paired win counts, strictly
+out of 5.
+
+\begin{table}[t]
+\centering
+\caption{Cumulative reward over 5 seeds $\times$ 1000 steps (record\_010, \S4).
+REINFORCE achieves the best mean cumulative reward.}
+\label{tab:r010}
+\begin{tabular}{lcc}
+\toprule
+Condition & cum\_reward (mean $\pm$ std) & final-25 mean \\
+\midrule
+A: No TDCA (no routing)            & $-1647.7709 \pm 20.8727$ & $-1.5857 \pm 0.0348$ \\
+B: TDCA wired (\texttt{credit\_lr}$=0.01$) & $-1650.1611 \pm 17.9898$ & $-1.5901 \pm 0.0456$ \\
+C: REINFORCE ($\eta=-0.01$)        & $\mathbf{-1640.5836 \pm 17.5233}$ & $\mathbf{-1.5795 \pm 0.0420}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Paired win counts across 5 seeds (record\_010, \S4). Maximum possible
+is 5. TDCA is a falsified baseline: it never beats REINFORCE.}
+\label{tab:wins}
+\begin{tabular}{lc}
+\toprule
+Comparison & Wins (out of 5) \\
+\midrule
+B $>$ A (TDCA beats no-TDCA)          & 2/5 \\
+C $>$ A (REINFORCE beats no-TDCA)     & \textbf{4/5} \\
+B $>$ C (TDCA beats REINFORCE)        & 0/5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\texttt{max\_flux\_violation} $= 10^{-12}$ (\texttt{1e-12}) for all
+conditions (record\_010, \S4). The routing weights carry large task leverage: an
+oracle sweep of 50 random column-stochastic matrices found a best-versus-initial
+reward gap of $+78.3989$ (record\_010, \S1). This gap is an upper bound on
+\emph{available} leverage in one task, not a performance result; realised router
+gain is the packaged $\Delta$ below.
+
+\subsection{Packaged verification}
+
+Packaged \texttt{PAC\_TDCA\_Integration}, with the default
+\texttt{routing\_mode="reinforce"} compared against \texttt{routing\_mode="none"},
+5 seeds $\times$ 1000 steps (record\_011, \S2):
+
+\begin{table}[t]
+\centering
+\caption{Packaged 5-seed verification (record\_011, \S2). The packaged router
+reproduces and exceeds the ablation's 4/5 win rate.}
+\label{tab:r011}
+\begin{tabular}{lc}
+\toprule
+Metric & Value \\
+\midrule
+Paired seeds won by REINFORCE     & \textbf{5/5} \\
+Mean $\Delta$ (reinforce $-$ baseline) & $\mathbf{+7.05}$ \\
+\texttt{max\_flux\_violation}      & $\mathbf{1.00\times10^{-12}}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{TDCA as a falsified baseline}
+
+TDCA (\texttt{routing\_mode="tdca"}, \texttt{credit\_lr}$=0.01$) is retained for
+reproducibility but is not the default. It wins only 2/5 against no-routing and
+0/5 against REINFORCE (record\_010, \S4), and its credit signal is not
+reward-aligned --- it is computed from the network forward pass rather than from
+task reward (record\_010, \S5). Its record status is
+\texttt{SUPERSEDED\_BY\_RECORD\_010} (record\_009). We do not report any fixed
+constant for how many configurations TDCA would need to be ``retuned''; only the
+measured 2/5 and 0/5 counts are claimed.
+
+\section{Reproducibility}\label{sec:repro}
+
+\begin{verbatim}
+pip install conserved-field-agent==0.1.0
+\end{verbatim}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item Default configuration: \texttt{conservation\_mode="flux"},
+        \texttt{routing\_mode="reinforce"}, \texttt{reinforce\_lr}$=-0.01$
+        (record\_011, \S0, \S5.1).
+  \item End-to-end demonstration: \texttt{demo/cfa\_demo.ipynb} verifies the flux
+        invariant (max violation $1.00\times10^{-12}$, column sums $=1$), shows
+        REINFORCE on versus off ($\Delta = +2.68$ on the demo task), and runs the
+        legacy TDCA router as an ablation (record\_011, \S5.2).
+  \item Package validation: \texttt{pytest tests/} $\rightarrow$ 12/12 passed;
+        \texttt{twine check dist/*} $\rightarrow$ PASSED (record\_011, \S5.3).
+  \item Release: PyPI \url{https://pypi.org/project/conserved-field-agent/0.1.0/}
+        and GitHub tag \texttt{v0.1.0} (record\_011).
+\end{itemize}
+
+\section{What this manuscript does not claim}\label{sec:notclaim}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item No GPU or hardware speedup is claimed; no energy-efficiency multiplier is
+        claimed.
+  \item No conservation law is claimed to be \emph{learned}; it is
+        \emph{enforced} (record\_003, record\_005).
+  \item The $+78.3989$ oracle gap is an upper bound on available leverage in one
+        task, not a performance result; the realised router gain is the $+7.05$
+        mean $\Delta$.
+  \item All numbers are from CPU runs at the stated seeds and step counts; they do
+        not extrapolate to other benchmarks.
+\end{itemize}
+
+\section*{Validation records}
+\addcontentsline{toc}{section}{Validation records}
+All quantitative claims derive from the validation record library
+\texttt{04\_validation/records/}:
+\texttt{record\_001} (retracted Kaggle claim),
+\texttt{record\_002} (bounded credit-routing tests),
+\texttt{record\_003} (unlearnable equilibrium law),
+\texttt{record\_005} (projection erases learning),
+\texttt{record\_009} (TDCA superseded),
+\texttt{record\_010} (flux invariant + ablation),
+\texttt{record\_011} (packaged verification, release).
+The line-by-line audit of earlier drafts is in
+\texttt{05\_paper/claim\_audit.md}.
+
+\bibliographystyle{plain}
+\begin{thebibliography}{9}
+
+\bibitem{naturemi}
+Conserved-Field Agents: A Post-Transformer Architecture for Energy-Efficient
+Reasoning. \emph{Manuscript in preparation}, 2026. (No energy-efficiency or GPU
+speedup figures are reported in this version.)
+
+\bibitem{cfa}
+P.~Kottu. \emph{conserved-field-agent} (v0.1.0) [Computer software].
+PyPI: \url{https://pypi.org/project/conserved-field-agent/0.1.0/}; GitHub:
+\url{https://github.com/pavanbabuk/conserved-field-agent}, 2026.
+
+\bibitem{records}
+P.~Kottu. Conserved-Field Agent validation record library,
+\texttt{04\_validation/records/record\_001.md}--\texttt{record\_011.md}, 2026.
+
+\bibitem{audit}
+P.~Kottu. Claim audit of earlier CFA drafts against verified validation records,
+\texttt{05\_paper/claim\_audit.md}, 2026.
+
+\bibitem{gaia}
+GAIA: Potential-Actualization Conservation (PAC) formulation. Prior work
+referenced for the conservation-bus terminology.
+
+\bibitem{tdca}
+TDCA-net: top-down credit assignment without backpropagation. Prior work
+referenced for the legacy credit router retained as a falsified baseline.
+
+\end{thebibliography}
+
+\end{document}

@@ -5,11 +5,13 @@
 **Drafts inspected:** `paper/cfa_paper.md`, `paper/cfa_paper_preview.md`,
 `paper/cfa_paper.tex`, `paper/results.json`, `05_paper/draft_v2.md`, `05_paper/claim_audit.md`
 
-**Note on `record_001.md` and `05_paper/outline.md`:** neither file exists in the
-repository (`find . -name 'record_001*'`, `find . -name 'outline*'` → no results).
-The retraction attributed to "record_001" lives in `paper/results.json`
-(`invalidated`, `pac_residual_note`) and `.runs/manifest.json`. `paper/` drafts are the
-upstream sources that `05_paper/` supersedes; there is no `05_paper/cfa_paper.md`.
+**Note on `record_001.md` and `05_paper/outline.md`:** `record_001.md` now exists
+(backfilled 2026-12-07, `status: INVALIDATED_RETRACTED`) reconstructed from
+`paper/results.json` (`breakthrough_run`, `invalidated`, `ablations`,
+`corrected_engineer_run`) and `.runs/manifest.json` — see that record for the
+line-by-line retraction. `05_paper/outline.md` does not exist anywhere
+(`find . -name 'outline*'` → no results). `paper/` drafts are the upstream sources
+that `05_paper/` supersedes; there is no `05_paper/cfa_paper.md`.
 
 ---
 
