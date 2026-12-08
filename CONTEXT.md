@@ -49,6 +49,7 @@ source for its claim; nothing in the manuscript is asserted without a citation t
 | `record_012.md` | Oracle-gap hyperparameter sweep; `-0.05` and `-0.10` both ~43-44% of ceiling | `HYPERPARAMETER_SWEEP_BEST_LR_0.1_DECAY_0.99` |
 | `record_013.md` | 95% CI gate (locked `-0.05`), v0.2.0 promotion + packaged verification (5/5, +33.80, 43.11%) | `RELEASED_v0.2.0` |
 | `record_014.md` | v0.3.0 Track 1: deterministic per-instance seeding + bit-exact `save`/`load` checkpointing; 5/5 seeds resume with 0.0 state/logit diff, flux 1e-12 | `PASS_CHECKPOINTING_VERIFIED` |
+| `record_015.md` | v0.3.0 Track 2: regime-shift FAIL (REINFORCE helps R1 +18.5, hurts R2-4 −44..−60, 0/10 wins; decay 0.90 mitigates to −4.78 but still 0/10) + CartPole inconclusive (5/5 wins, Δ +21.5, CI includes 0). Incidental: PACTree delta growth makes step() superlinear | `MIXED_REGIME_FAIL_CARTPOLE_INCONCLUSIVE` |
 
 > Note: `record_001.md` was reconstructed on 2026-12-07 from the machine-readable
 > sources (`paper/results.json` → `breakthrough_run`, `invalidated`,
