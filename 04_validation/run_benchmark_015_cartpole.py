@@ -29,14 +29,11 @@ except ImportError:
     raise SystemExit(1)
 
 SEEDS = [42, 123, 999, 7, 2026, 101, 202, 303, 404, 505]
-# NOTE: a fixed step budget is used instead of the full 200x500 episodes.
-# `PAC_TDCA_Integration.step()` cost grows with accumulated PACTree deltas
-# (~0.8ms at step 1 -> ~2.8ms at step 1200; see record_015 sec 3), so long
-# episodes make a 10-seed x 200-episode sweep intractable on CPU.
-# 200 episodes x max 120 steps keeps the total step budget comparable
-# (<=24k steps/mode) while staying inside a reasonable wall-clock.
+# Full spec: 10 seeds x 200 episodes, CartPole's native 500-step cap.
+# This was intractable before the PACTree O(1) fix (step cost grew with
+# accumulated deltas); now step() is O(1) so the full sweep is affordable.
 N_EPISODES = 200
-MAX_STEPS = 120
+MAX_STEPS = 500
 NMOD, DIM = 4, 32
 
 

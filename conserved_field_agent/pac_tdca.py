@@ -39,38 +39,70 @@ class PACTreeNode:
     12.5x memory savings by storing only changes (deltas)
     """
     
-    def __init__(self, capacity: int = 1024, module_dim: int = 256):
+    def __init__(self, capacity: int = 1024, module_dim: int = 256,
+                 max_history: Optional[int] = None):
         self.capacity = capacity
         self.module_dim = module_dim
-        self.deltas = {}  # key -> (version, delta_vector)
+        self.deltas = {}    # (key, version) -> delta_vector  (bounded ring window)
         self.versions = {}  # key -> current version
         self.total_deltas = 0
-        
+        # O(1) running accumulator: key -> running sum of ALL deltas ever applied.
+        # This replaces the O(T) replay in get_state().
+        self._acc = {}
+        # Bound retained deltas so memory is O(1) in step count (default: capacity).
+        self.max_history = capacity if max_history is None else int(max_history)
+        # Per-key deque of retained versions, for eviction.
+        self._hist = {}
+
     def put_delta(self, key: str, delta: np.ndarray, base_version: int = None) -> int:
-        """Store a delta; return new version"""
+        """Store a delta; return new version.
+
+        O(1) amortised: the running accumulator is updated incrementally and the
+        retained-delta history is evicted once it exceeds ``max_history``.
+        """
+        from collections import deque
+
         if base_version is None:
             base_version = self.versions.get(key, 0)
         new_version = base_version + 1
-        self.deltas[(key, new_version)] = delta.copy()
+        d = np.asarray(delta, dtype=float).copy()
+        self.deltas[(key, new_version)] = d
         self.versions[key] = new_version
         self.total_deltas += 1
+
+        # O(1) incremental state update
+        if key in self._acc:
+            self._acc[key] = self._acc[key] + d
+        else:
+            self._acc[key] = d.copy()
+
+        # Bounded history
+        h = self._hist.get(key)
+        if h is None:
+            h = deque()
+            self._hist[key] = h
+        h.append(new_version)
+        while len(h) > self.max_history:
+            old_v = h.popleft()
+            self.deltas.pop((key, old_v), None)
+
         return new_version
-    
+
     def get_state(self, key: str, version: int = None) -> np.ndarray:
-        """Reconstruct state by applying deltas from base"""
-        if version is None:
-            version = self.versions.get(key, 0)
-        if not self.deltas:
-            # Return zero state if no deltas stored yet
+        """Return the accumulated state for ``key`` in O(1).
+
+        ``version`` is accepted for API compatibility; the running accumulator
+        always reflects all deltas applied so far, so a historical version can no
+        longer be reconstructed once evicted (the prior implementation kept every
+        delta, which is what made step() O(T)).
+        """
+        acc = self._acc.get(key)
+        if acc is None:
             return np.zeros(self.module_dim)
-        state = np.zeros_like(next(iter(self.deltas.values())))
-        for v in range(1, version + 1):
-            if (key, v) in self.deltas:
-                state += self.deltas[(key, v)]
-        return state
-    
+        return acc.copy()
+
     def memory_savings(self, full_state_size: int) -> float:
-        """Estimate memory savings vs full state storage"""
+        """Estimate memory savings vs full state storage (bounded history)."""
         delta_size = sum(d.nbytes for d in self.deltas.values())
         full_size = full_state_size * len(self.versions)
         return full_size / delta_size if delta_size > 0 else 1.0

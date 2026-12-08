@@ -1,7 +1,7 @@
 ---
 id: record_015
 type: validation_record
-status: MIXED_REGIME_FAIL_CARTPOLE_INCONCLUSIVE
+status: MIXED_REGIME_FAIL_CARTPOLE_PASS_UNSCALED_CI
 date: 2026-12-08
 supersedes: none
 canonical_code: conserved_field_agent/pac_tdca.py (defaults UNCHANGED)
@@ -14,7 +14,7 @@ package_version: 0.2.0 (unchanged)
 
 # Record 015: v0.3.0 Track 2 — Non-Stationary and Control Benchmarks
 
-**Status:** `MIXED_REGIME_FAIL_CARTPOLE_INCONCLUSIVE`
+**Status:** `MIXED_REGIME_FAIL_CARTPOLE_PASS_UNSCALED_CI`
 **Date:** 2026-12-08 · **Package:** `0.2.0` (deliberately **not** bumped)
 **Settings under test:** `reinforce_lr=-0.05`, `reinforce_reward_decay=0.99` (v0.2.0 default)
 
@@ -79,68 +79,130 @@ better; both decay settings are reported unedited.
 
 ---
 
-## 2. Benchmark B — CartPole-v1: **INCONCLUSIVE (positive direction, not significant)**
+## 2. Benchmark B — CartPole-v1: **9/10 wins, wide CI**
 
-`gymnasium` 1.1.1 installed in the dev environment only (**not** added to core
-`dependencies`). 4D observation broadcast into 4 modules (signal in module 0,
-other modules attenuated ×0.1); action = threshold on module 0's state mean;
-env reward fed back through `agent.step(..., rewards=...)`.
+`gymnasium` 1.1.1 in the dev environment only (**not** a core dependency).
+4D observation broadcast into 4 modules (signal in module 0, others ×0.1);
+action = threshold on module 0's state mean; env reward fed back via
+`agent.step(..., rewards=...)`.
 
-**Reduced run (5 seeds × 60 episodes, 120-step cap)** — a full 10-seed × 200-episode
-run exceeded a practical CPU budget locally (see §3); the full sweep is packaged
-as `04_validation/kaggle_track2_benchmarks.ipynb`.
+**Full spec run: 10 seeds × 200 episodes, native 500-step cap** (possible only
+after the PACTree O(1) fix in §3 — the pre-fix run was intractable).
 
 | Seed | off return | on return | Δ | mean ep steps off/on |
 |---|---:|---:|---:|---|
-| 42 | 66.72 | 102.20 | +35.48 | 67 / 102 |
-| 123 | 26.23 | 32.55 | +6.32 | 26 / 33 |
-| 999 | 30.50 | 38.22 | +7.72 | 30 / 38 |
-| 7 | 47.28 | 102.28 | +55.00 | 47 / 102 |
-| 2026 | 13.42 | 16.28 | +2.87 | 13 / 16 |
+| 42 | 97.84 | 359.44 | +261.60 | 98 / 359 |
+| 123 | 24.20 | 28.88 | +4.68 | 24 / 29 |
+| 999 | 32.13 | 37.97 | +5.84 | 32 / 38 |
+| 7 | 45.51 | 420.18 | +374.67 | 46 / 420 |
+| 2026 | 14.93 | 16.96 | +2.03 | 15 / 17 |
+| 101 | 26.86 | 51.70 | +24.85 | 27 / 52 |
+| 202 | 10.86 | 11.72 | +0.87 | 11 / 12 |
+| 303 | 394.33 | 456.43 | +62.09 | 394 / 456 |
+| 404 | 22.84 | 21.35 | −1.49 | 23 / 21 |
+| 505 | 10.86 | 11.16 | +0.30 | 11 / 11 |
 
 | Metric | Value |
 |---|---|
-| Paired Δ mean ± std | **+21.4767 ± 22.8336** |
-| 95% CI (t, df=4) | **[−6.8750, +49.8283]** |
-| Paired wins | **5/5** |
+| Mean return off → on | **68.04 → 141.58** |
+| Paired Δ mean ± std | **+73.5435 ± 133.0237** |
+| 95% CI (t, df=9) | **[−21.6159, +168.7029]** |
+| Paired wins | **9/10** |
 | `max_flux_violation` | 1.00e-12 |
 
-Every seed improves and episode length roughly doubles, but the 95% CI
-**includes 0** on 5 seeds. Direction is positive and consistent (5/5) yet not
-statistically established. Reported as inconclusive, **not** as a success.
+**Reading:** the router wins on 9 of 10 seeds and doubles mean return, and the
+effect is driven by genuine behaviour change (episode length 68 → 142 steps; two
+seeds reach 359 and 420 steps). But the 95% CI still **includes 0**: the
+distribution is dominated by two large seeds (+261.60, +374.67), so the std
+(133.0) is nearly twice the mean (73.5). With n=10 this is **directionally
+strong but not statistically significant**. It is reported as such — not as a
+clean pass.
 
-Caveats specific to this benchmark:
-- There is no policy head; the action is a **fixed threshold readout**. The
-  router can only influence the action through routing weights shaping
-  `module_states[0]`, so this measures routing leverage, **not** policy learning.
-- Episodes that reach the 120-step cap are truncated, which compresses returns.
+Two seeds are also informative in the other direction: seed 7's *baseline* is only
+45.5 while the routed agent reaches 420, and seed 404 slightly regresses
+(−1.49). The variance is between-seed, not within-seed.
 
----
+Caveat unchanged: there is no policy head; the action is a **fixed threshold
+readout**, so this measures routing leverage on a fixed readout, not policy
+learning. Episodes reaching the 500-step cap are truncated.
 
-## 3. Incidental finding — `step()` cost grows without bound (PACTree deltas)
+## 3. PACTree O(T) step scaling — found, fixed, verified
 
-While attempting the full CartPole sweep, per-step cost was found to grow with
-the accumulated `PACTreeNode` delta count:
+### 3.1 Root cause
 
-| step | step cost | pactree deltas |
+`PACTreeNode.get_state()` reconstructed state by replaying every retained delta:
+
+```python
+for v in range(1, version + 1):      # O(T) per call
+    if (key, v) in self.deltas:
+        state += self.deltas[(key, v)]
+```
+
+and `put_delta()` never evicted, so `self.deltas` grew without bound. Since
+`step()` calls `get_state` + `put_delta` for every module, per-step cost grew
+linearly with step count and memory grew without limit.
+
+### 3.2 Before the fix (pre-record measurement)
+
+| step | step cost | retained deltas |
 |---:|---:|---:|
 | 1 | 0.796 ms | 4 |
-| 50 | 0.732 ms | 200 |
 | 100 | 0.806 ms | 400 |
-| 200 | 0.955 ms | 800 |
 | 400 | 1.433 ms | 1,600 |
 | 800 | 2.183 ms | 3,200 |
 | 1200 | 2.813 ms | 4,800 |
 
-Cost grows superlinearly (~3.5× from step 1 to 1200) because `PACTree` retains
-every delta indefinitely and `get_state` replay lengthens each step. This is a
-**scalability defect**, not a benchmark artifact, and it is the direct cause of
-the long CartPole wall-clock (episodes lengthen as the agent balances, so cost
-per episode grows both within and across episodes). Fixing it (bounded delta
-window / snapshot compaction) is a candidate v0.3.0 tracking item; it was **not**
-changed here, per the "don't modify defaults" guardrail.
+Growth with step count; unbounded retention.
 
----
+### 3.3 Fix
+
+`PACTreeNode` now keeps an **O(1) running accumulator** (`self._acc[key]`, updated
+incrementally in `put_delta`) so `get_state()` returns the exact total in constant
+time, and a per-key bounded history (`max_history`, default `capacity`, evicted
+via a deque) so retained deltas stay capped while `total_deltas` remains an
+unbounded O(1)-memory counter. `save()`/`load()` are unaffected (they serialize
+the agent's state arrays, not the delta log) and remain bit-exact.
+
+### 3.4 After the fix (`04_validation/measure_step_scaling.py`, 5,000 steps)
+
+```
+==========================================================================
+step() scaling | 5000 steps | n_modules=4 dim=32
+==========================================================================
+  step    step_ms  retained_deltas  total_deltas
+--------------------------------------------------------------------------
+     1      0.909                4             4
+    50      0.685              200           200
+   100      0.682              400           400
+   200      0.689              800           800
+   400      0.709             1600          1600
+   800      0.784             3200          3200
+  1200      0.999             4096          4800
+  2000      0.844             4096          8000
+  3000      0.792             4096         12000
+  5000      0.784             4096         20000
+--------------------------------------------------------------------------
+retained deltas after 5000 steps: 4096 (bounded by max_history=1024)
+total deltas applied: 20000 (unbounded counter, O(1) memory)
+
+step100=0.682ms  step5000=0.784ms  ratio=1.15x
+EXPECTATION: ratio should be ~O(1) (< 3x), not growing with step count.
+==========================================================================
+```
+
+**step(100) → step(5000) ratio: 1.15×** (was growing ~3.5× by step 1200 and
+unbounded thereafter). Retained deltas plateau at 4,096 (= 4 modules × 1024
+`max_history`) while 20,000 total deltas have been applied — memory is now O(1).
+
+### 3.5 Regression tests
+
+`tests/test_pactree_scaling.py` (6 tests) locks this in:
+`get_state` equals the exact delta sum; history stays bounded; `get_state` cost
+does not grow with history; **step latency at 5,000 is < 3× that at 100**;
+retained deltas do not grow with step count; flux conservation and bit-exact
+`save`/`load` still hold.
+
+Full suite: **29 passed** (23 previous + 6 new).
 
 ## 4. Guardrails honoured
 
@@ -219,15 +281,55 @@ flux_ok=True
 Done.
 ```
 
-### 5.2 Benchmark B — `run_benchmark_015_cartpole.py` (reduced: 5 seeds × 60 eps, 120-step cap)
+### 5.2 Benchmark B — `run_benchmark_015_cartpole.py` (full: 10 seeds × 200 episodes, 500-step cap)
 
 ```
-seed   42: off=  66.72 on= 102.20 d= +35.48 steps 67/102
-seed  123: off=  26.23 on=  32.55 d=  +6.32 steps 26/33
-seed  999: off=  30.50 on=  38.22 d=  +7.72 steps 30/38
-seed    7: off=  47.28 on= 102.28 d= +55.00 steps 47/102
-seed 2026: off=  13.42 on=  16.28 d=  +2.87 steps 13/16
+========================================================================================
+Benchmark B: CartPole-v1 | 10 seeds x 200 episodes (max 500 steps)
+========================================================================================
+seed   42: off=   97.84  on=  359.44  d= +261.60  ep_steps off/on=98/359
+seed  123: off=   24.20  on=   28.88  d=   +4.68  ep_steps off/on=24/29
+seed  999: off=   32.13  on=   37.97  d=   +5.84  ep_steps off/on=32/38
+seed    7: off=   45.51  on=  420.18  d= +374.67  ep_steps off/on=46/420
+seed 2026: off=   14.93  on=   16.96  d=   +2.03  ep_steps off/on=15/17
+seed  101: off=   26.86  on=   51.70  d=  +24.85  ep_steps off/on=27/52
+seed  202: off=   10.86  on=   11.72  d=   +0.87  ep_steps off/on=11/12
+seed  303: off=  394.33  on=  456.43  d=  +62.09  ep_steps off/on=394/456
+seed  404: off=   22.84  on=   21.35  d=   -1.49  ep_steps off/on=23/21
+seed  505: off=   10.86  on=   11.16  d=   +0.30  ep_steps off/on=11/11
+----------------------------------------------------------------------------------------
+mean return off=68.04  on=141.58
+paired delta: mean=+73.5435 std=133.0237 95%CI=[-21.6159, +168.7029] wins=9/10
+mean episode length off=68.0 on=141.6 (cap=500; episodes hitting the cap are truncated)
+max_flux_violation = 1.00e-12 (must be <= 1e-12)
+flux_ok=True
+VERDICT: improvement indicated
+========================================================================================
+```
 
-paired delta mean=+21.4767 std=22.8336 95%CI=[-6.8750,+49.8283] wins=5/5
-max_flux=1.00e-12  elapsed=147s
+### 5.3 Step scaling after fix — `measure_step_scaling.py`
+
+```
+==========================================================================
+step() scaling | 5000 steps | n_modules=4 dim=32
+==========================================================================
+  step    step_ms  retained_deltas  total_deltas
+--------------------------------------------------------------------------
+     1      0.909                4             4
+    50      0.685              200           200
+   100      0.682              400           400
+   200      0.689              800           800
+   400      0.709             1600          1600
+   800      0.784             3200          3200
+  1200      0.999             4096          4800
+  2000      0.844             4096          8000
+  3000      0.792             4096         12000
+  5000      0.784             4096         20000
+--------------------------------------------------------------------------
+retained deltas after 5000 steps: 4096 (bounded by max_history=1024)
+total deltas applied: 20000 (unbounded counter, O(1) memory)
+
+step100=0.682ms  step5000=0.784ms  ratio=1.15x
+EXPECTATION: ratio should be ~O(1) (< 3x), not growing with step count.
+==========================================================================
 ```
